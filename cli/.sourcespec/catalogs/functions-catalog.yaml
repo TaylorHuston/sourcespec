@@ -22,7 +22,19 @@ functions:
         type: any
         required: true
     return:
-      type: any
+      type: undefined | Stats
+
+  - id: fn:scripts/run-bdd.mjs#success-variable.runCucumber
+    name: null
+    location: scripts/run-bdd.mjs
+    sourceScope: tooling
+    context: "{ success } variable > runCucumber"
+    parameters:
+      - name: message
+        type: import(".pnpm/@cucumber+messages@34.2.1/node_modules/@cucumber/messages").Envelope
+        required: true
+    return:
+      type: void
 
   - id: fn:src/data-models.ts#ownedDirectory
     name: ownedDirectory
@@ -418,10 +430,10 @@ functions:
     context: checkModels > files variable > readdirSync(directory).filter
     parameters:
       - name: name
-        type: any
+        type: string
         required: true
     return:
-      type: any
+      type: boolean
 
   - id: fn:src/data-models.ts#checkModels.names-variable.new-Set.current.tables.map
     name: null
@@ -677,7 +689,7 @@ functions:
     sourceScope: application
     parameters:
       - name: directory
-        type: any
+        type: string
         required: false
     return:
       type: string[]
@@ -689,10 +701,10 @@ functions:
     context: "sourceFiles > return > readdirSync(directory, { withFileTypes: true }).flatMap"
     parameters:
       - name: entry
-        type: any
+        type: import("node:fs").Dirent<string>
         required: true
     return:
-      type: any[]
+      type: string[]
 
   - id: fn:src/functions.ts#isSignatureOnly
     name: isSignatureOnly
@@ -825,11 +837,11 @@ functions:
     return:
       type: string
 
-  - id: fn:src/functions.ts#conciseType.return.new-Set.invokes-conciseType.type.types.map@utf16:11340-11399:ArrowFunction
+  - id: fn:src/functions.ts#conciseType.return.new-Set.invokes-conciseType.type.types.map@utf16:12092-12151:ArrowFunction
     name: null
     location: src/functions.ts
     sourceScope: application
-    context: conciseType > return > new Set > invokes conciseType > type.types.map > @utf16:11340-11399:ArrowFunction
+    context: conciseType > return > new Set > invokes conciseType > type.types.map > @utf16:12092-12151:ArrowFunction
     parameters:
       - name: part
         type: skillTs.Type
@@ -837,11 +849,11 @@ functions:
     return:
       type: string
 
-  - id: fn:src/functions.ts#conciseType.return.new-Set.invokes-conciseType.type.types.map@utf16:11518-11577:ArrowFunction
+  - id: fn:src/functions.ts#conciseType.return.new-Set.invokes-conciseType.type.types.map@utf16:12270-12329:ArrowFunction
     name: null
     location: src/functions.ts
     sourceScope: application
-    context: conciseType > return > new Set > invokes conciseType > type.types.map > @utf16:11518-11577:ArrowFunction
+    context: conciseType > return > new Set > invokes conciseType > type.types.map > @utf16:12270-12329:ArrowFunction
     parameters:
       - name: part
         type: skillTs.Type
@@ -856,10 +868,10 @@ functions:
     context: nodeBuiltins variable > new Set > invokes name.replace > builtinModules.map
     parameters:
       - name: name
-        type: any
+        type: string
         required: true
     return:
-      type: any
+      type: string
 
   - id: fn:src/functions.ts#stableParameterType
     name: stableParameterType
@@ -1246,10 +1258,10 @@ functions:
     context: files variable > readdirSync(directory).filter
     parameters:
       - name: name
-        type: any
+        type: string
         required: true
     return:
-      type: any
+      type: boolean
 
   - id: fn:src/requirements.ts#console.error.issues.map
     name: null
@@ -1281,7 +1293,7 @@ functions:
     context: forceCount variable > options.filter
     parameters:
       - name: option
-        type: any
+        type: string
         required: true
     return:
       type: boolean
@@ -1293,7 +1305,7 @@ functions:
     context: process.argv.splice > options.filter
     parameters:
       - name: option
-        type: any
+        type: string
         required: true
     return:
       type: boolean
@@ -1360,7 +1372,7 @@ functions:
     sourceScope: application
     parameters:
       - name: directory
-        type: any
+        type: string
         required: false
     return:
       type: string[]
@@ -1372,10 +1384,10 @@ functions:
     context: "testFiles > return > readdirSync(directory, { withFileTypes: true }).flatMap"
     parameters:
       - name: entry
-        type: any
+        type: import("node:fs").Dirent<string>
         required: true
     return:
-      type: any[]
+      type: string[]
 
   - id: fn:src/tests.ts#calleeFor
     name: calleeFor
@@ -1598,6 +1610,259 @@ functions:
     return:
       type: boolean
 
+  - id: fn:test/bdd/catalog-refresh.steps.ts#CatalogWorld.run
+    name: run
+    location: test/bdd/catalog-refresh.steps.ts
+    sourceScope: test
+    context: CatalogWorld
+    parameters:
+      - name: action
+        type: '"write" | "check"'
+        required: true
+      - name: force
+        type: boolean
+        required: false
+    return:
+      type: SpawnSyncReturns
+
+  - id: fn:test/bdd/catalog-refresh.steps.ts#CatalogWorld.entries
+    name: entries
+    location: test/bdd/catalog-refresh.steps.ts
+    sourceScope: test
+    context: CatalogWorld
+    parameters: []
+    return:
+      type: Entry[]
+
+  - id: fn:test/bdd/catalog-refresh.steps.ts#CatalogWorld.setup
+    name: setup
+    location: test/bdd/catalog-refresh.steps.ts
+    sourceScope: test
+    context: CatalogWorld
+    parameters:
+      - name: kind
+        type: '"function" | "test"'
+        required: true
+      - name: text
+        type: string
+        required: false
+    return:
+      type: void
+
+  - id: fn:test/bdd/catalog-refresh.steps.ts#CatalogWorld.editAndRun
+    name: editAndRun
+    location: test/bdd/catalog-refresh.steps.ts
+    sourceScope: test
+    context: CatalogWorld
+    parameters:
+      - name: text
+        type: string
+        required: true
+      - name: action
+        type: '"write" | "check and write"'
+        required: true
+      - name: force
+        type: boolean
+        required: false
+    return:
+      type: void
+
+  - id: fn:test/bdd/catalog-refresh.steps.ts#CatalogWorld.replacement
+    name: replacement
+    location: test/bdd/catalog-refresh.steps.ts
+    sourceScope: test
+    context: CatalogWorld
+    parameters: []
+    return:
+      type: string
+
+  - id: fn:test/bdd/catalog-refresh.steps.ts#After
+    name: null
+    location: test/bdd/catalog-refresh.steps.ts
+    sourceScope: test
+    context: After
+    parameters:
+      - name: this
+        type: CatalogWorld
+        required: true
+    return:
+      type: void
+
+  - id: fn:test/bdd/catalog-refresh.steps.ts#Given@utf16:3175-3239:FunctionExpression
+    name: null
+    location: test/bdd/catalog-refresh.steps.ts
+    sourceScope: test
+    context: Given > @utf16:3175-3239:FunctionExpression
+    parameters:
+      - name: this
+        type: CatalogWorld
+        required: true
+      - name: kind
+        type: '"function" | "test"'
+        required: true
+    return:
+      type: void
+
+  - id: fn:test/bdd/catalog-refresh.steps.ts#Given-a-reviewed-function-catalog-for-a-position-identified-callback
+    name: null
+    location: test/bdd/catalog-refresh.steps.ts
+    sourceScope: test
+    context: Given(a reviewed function catalog for a position-identified callback)
+    parameters:
+      - name: this
+        type: CatalogWorld
+        required: true
+    return:
+      type: void
+
+  - id: fn:test/bdd/catalog-refresh.steps.ts#Given@utf16:3521-4313:FunctionExpression
+    name: null
+    location: test/bdd/catalog-refresh.steps.ts
+    sourceScope: test
+    context: Given > @utf16:3521-4313:FunctionExpression
+    parameters:
+      - name: this
+        type: CatalogWorld
+        required: true
+      - name: kind
+        type: '"function" | "test"'
+        required: true
+    return:
+      type: void
+
+  - id: fn:test/bdd/catalog-refresh.steps.ts#When-I-add-a-definition-and-refresh-the-catalog-normally
+    name: null
+    location: test/bdd/catalog-refresh.steps.ts
+    sourceScope: test
+    context: When(I add a definition and refresh the catalog normally)
+    parameters:
+      - name: this
+        type: CatalogWorld
+        required: true
+    return:
+      type: void
+
+  - id: fn:test/bdd/catalog-refresh.steps.ts#When-I-remove-its-reviewed-definition-and-try-to-check-and-refresh-the-catalog
+    name: null
+    location: test/bdd/catalog-refresh.steps.ts
+    sourceScope: test
+    context: When(I remove its reviewed definition and try to check and refresh the catalog)
+    parameters:
+      - name: this
+        type: CatalogWorld
+        required: true
+    return:
+      type: void
+
+  - id: fn:test/bdd/catalog-refresh.steps.ts#When-I-shift-that-callback-without-changing-its-body-and-try-to-check-and-refresh-the-catalog
+    name: null
+    location: test/bdd/catalog-refresh.steps.ts
+    sourceScope: test
+    context: When(I shift that callback without changing its body and try to check and refresh the catalog)
+    parameters:
+      - name: this
+        type: CatalogWorld
+        required: true
+    return:
+      type: void
+
+  - id: fn:test/bdd/catalog-refresh.steps.ts#When-I-replace-the-reviewed-definition-and-explicitly-force-a-refresh
+    name: null
+    location: test/bdd/catalog-refresh.steps.ts
+    sourceScope: test
+    context: When(I replace the reviewed definition and explicitly force a refresh)
+    parameters:
+      - name: this
+        type: CatalogWorld
+        required: true
+    return:
+      type: void
+
+  - id: fn:test/bdd/catalog-refresh.steps.ts#When-I-introduce-an-ambiguous-test-declaration-and-explicitly-force-a-refresh
+    name: null
+    location: test/bdd/catalog-refresh.steps.ts
+    sourceScope: test
+    context: When(I introduce an ambiguous test declaration and explicitly force a refresh)
+    parameters:
+      - name: this
+        type: CatalogWorld
+        required: true
+    return:
+      type: void
+
+  - id: fn:test/bdd/catalog-refresh.steps.ts#Then-the-refresh-succeeds-and-keeps-the-previous-identity-and-reviewed-annotations
+    name: null
+    location: test/bdd/catalog-refresh.steps.ts
+    sourceScope: test
+    context: Then(the refresh succeeds and keeps the previous identity and reviewed annotations)
+    parameters:
+      - name: this
+        type: CatalogWorld
+        required: true
+    return:
+      type: void
+
+  - id: fn:test/bdd/catalog-refresh.steps.ts#Then-the-refresh-succeeds-and-keeps-the-previous-identity-and-reviewed-annotations.assert.deepEqual.entries.find
+    name: null
+    location: test/bdd/catalog-refresh.steps.ts
+    sourceScope: test
+    context: Then(the refresh succeeds and keeps the previous identity and reviewed annotations) >
+      assert.deepEqual > entries.find
+    parameters:
+      - name: entry
+        type: Entry
+        required: true
+    return:
+      type: boolean
+
+  - id: fn:test/bdd/catalog-refresh.steps.ts#Then-both-commands-report-the-unmatched-prior-identity-and-leave-the-catalog-unchanged
+    name: null
+    location: test/bdd/catalog-refresh.steps.ts
+    sourceScope: test
+    context: Then(both commands report the unmatched prior identity and leave the catalog unchanged)
+    parameters:
+      - name: this
+        type: CatalogWorld
+        required: true
+    return:
+      type: void
+
+  - id: fn:test/bdd/catalog-refresh.steps.ts#Then-the-refresh-replaces-the-catalog-and-warns-that-reviewed-data-is-lost
+    name: null
+    location: test/bdd/catalog-refresh.steps.ts
+    sourceScope: test
+    context: Then(the refresh replaces the catalog and warns that reviewed data is lost)
+    parameters:
+      - name: this
+        type: CatalogWorld
+        required: true
+    return:
+      type: void
+
+  - id: fn:test/bdd/catalog-refresh.steps.ts#Then-the-authored-reference-is-unchanged
+    name: null
+    location: test/bdd/catalog-refresh.steps.ts
+    sourceScope: test
+    context: Then(the authored reference is unchanged)
+    parameters:
+      - name: this
+        type: CatalogWorld
+        required: true
+    return:
+      type: void
+
+  - id: fn:test/bdd/catalog-refresh.steps.ts#Then-the-command-reports-the-ambiguity-and-leaves-the-catalog-unchanged
+    name: null
+    location: test/bdd/catalog-refresh.steps.ts
+    sourceScope: test
+    context: Then(the command reports the ambiguity and leaves the catalog unchanged)
+    parameters:
+      - name: this
+        type: CatalogWorld
+        required: true
+    return:
+      type: void
+
   - id: fn:test/catalog-integration.test.mjs#test-readable-lexical-IDs-expose-ownership-and-fail-closed-when-a-range-shifts
     name: null
     location: test/catalog-integration.test.mjs
@@ -1620,7 +1885,7 @@ functions:
         type: boolean
         required: false
     return:
-      type: any
+      type: SpawnSyncReturns
 
   - id: fn:test/catalog-integration.test.mjs#test-readable-lexical-IDs-expose-ownership-and-fail-closed-when-a-range-shifts.assert.entries.some@utf16:2678-2729:ArrowFunction
     name: null
@@ -1752,7 +2017,7 @@ functions:
         type: '"--write" | "--check"'
         required: true
     return:
-      type: any
+      type: SpawnSyncReturns
 
   - id: fn:test/classification.test.ts#test-classifies-only-invoked-boundaries-and-reports-genuinely-unresolved-tests
     name: null
@@ -1824,7 +2089,7 @@ functions:
         type: any[]
         required: false
     return:
-      type: any
+      type: SpawnSyncReturns
 
   - id: fn:test/data-models.test.mjs#test-inventories-disposable-SQLite-structure-without-data-rows-and-validates-authored-maps
     name: null
@@ -1957,7 +2222,7 @@ functions:
         type: '"--write" | "--probe" | "--check"'
         required: true
     return:
-      type: any
+      type: SpawnSyncReturns
 
   - id: fn:test/functions.test.ts#runScope
     name: runScope
@@ -1974,7 +2239,7 @@ functions:
         type: '"--write" | "--probe" | "--check"'
         required: true
     return:
-      type: any
+      type: SpawnSyncReturns
 
   - id: fn:test/functions.test.ts#test-inventories-one-app-preserves-lexical-IDs-and-annotations-and-refuses-silent-removals
     name: null
@@ -2141,6 +2406,15 @@ functions:
     return:
       type: string
 
+  - id: fn:test/functions.test.ts#test-writes-and-checks-using-the-bundled-analyzer-when-the-project-lacks-the-classic-compiler-API
+    name: null
+    location: test/functions.test.ts
+    sourceScope: test
+    context: test(writes and checks using the bundled analyzer when the project lacks the classic compiler API)
+    parameters: []
+    return:
+      type: void
+
   - id: fn:test/functions.test.ts#test-binds-decorated-fields-class-callbacks-and-default-exports-across-harmless-reordering
     name: null
     location: test/functions.test.ts
@@ -2215,12 +2489,12 @@ functions:
     return:
       type: boolean
 
-  - id: fn:test/functions.test.ts#test-binds-decorated-fields-class-callbacks-and-default-exports-across-harmless-reordering.assert.entries.some@utf16:9090-9163:ArrowFunction
+  - id: fn:test/functions.test.ts#test-binds-decorated-fields-class-callbacks-and-default-exports-across-harmless-reordering.assert.entries.some@utf16:10429-10502:ArrowFunction
     name: null
     location: test/functions.test.ts
     sourceScope: test
     context: test(binds decorated fields, class callbacks, and default exports across harmless reordering) >
-      assert > entries.some > @utf16:9090-9163:ArrowFunction
+      assert > entries.some > @utf16:10429-10502:ArrowFunction
     parameters:
       - name: entry
         type: "{ id: string; name?: string; context?: string; parameters: { name: string; type: string; }[]; }"
@@ -2228,12 +2502,12 @@ functions:
     return:
       type: undefined | boolean
 
-  - id: fn:test/functions.test.ts#test-binds-decorated-fields-class-callbacks-and-default-exports-across-harmless-reordering.assert.entries.some@utf16:9190-9271:ArrowFunction
+  - id: fn:test/functions.test.ts#test-binds-decorated-fields-class-callbacks-and-default-exports-across-harmless-reordering.assert.entries.some@utf16:10529-10610:ArrowFunction
     name: null
     location: test/functions.test.ts
     sourceScope: test
     context: test(binds decorated fields, class callbacks, and default exports across harmless reordering) >
-      assert > entries.some > @utf16:9190-9271:ArrowFunction
+      assert > entries.some > @utf16:10529-10610:ArrowFunction
     parameters:
       - name: entry
         type: "{ id: string; name?: string; context?: string; parameters: { name: string; type: string; }[]; }"
@@ -2241,12 +2515,12 @@ functions:
     return:
       type: undefined | boolean
 
-  - id: fn:test/functions.test.ts#test-binds-decorated-fields-class-callbacks-and-default-exports-across-harmless-reordering.assert.entries.some@utf16:9298-9343:ArrowFunction
+  - id: fn:test/functions.test.ts#test-binds-decorated-fields-class-callbacks-and-default-exports-across-harmless-reordering.assert.entries.some@utf16:10637-10682:ArrowFunction
     name: null
     location: test/functions.test.ts
     sourceScope: test
     context: test(binds decorated fields, class callbacks, and default exports across harmless reordering) >
-      assert > entries.some > @utf16:9298-9343:ArrowFunction
+      assert > entries.some > @utf16:10637-10682:ArrowFunction
     parameters:
       - name: entry
         type: "{ id: string; name?: string; context?: string; parameters: { name: string; type: string; }[]; }"
@@ -2406,7 +2680,7 @@ functions:
         type: '"--write" | "--check"'
         required: true
     return:
-      type: any
+      type: SpawnSyncReturns
 
   - id: fn:test/identity.test.ts#scoped-variable
     name: null
@@ -2424,7 +2698,7 @@ functions:
         type: '"--write" | "--check"'
         required: true
     return:
-      type: any
+      type: SpawnSyncReturns
 
   - id: fn:test/identity.test.ts#test-normal-catalog-writes-lexical-IDs-preserves-annotations-and-refuses-range-churn
     name: null
@@ -2540,7 +2814,7 @@ functions:
         type: any
         required: true
     return:
-      type: any
+      type: SpawnSyncReturns
 
   - id: fn:test/install.test.mjs#test-home-installed-package-works-outside-the-checkout-unknown-and-symlinked-homes-are-refused
     name: null
@@ -2575,7 +2849,7 @@ functions:
         type: any
         required: true
     return:
-      type: any
+      type: SpawnSyncReturns
 
   - id: fn:test/schema-fixture.ts#process.on-exit
     name: null
@@ -2584,7 +2858,7 @@ functions:
     context: process.on(exit)
     parameters: []
     return:
-      type: any
+      type: void
 
   - id: fn:test/schemas.test.mjs#test-catalog-checks-use-shared-home-schemas-fail-when-absent-and-never-copy-schemas-into-apps
     name: null
@@ -2609,7 +2883,7 @@ functions:
         type: any
         required: true
     return:
-      type: any
+      type: SpawnSyncReturns
 
   - id: fn:test/tests.test.ts#run-variable
     name: null
@@ -2627,7 +2901,7 @@ functions:
         type: boolean
         required: false
     return:
-      type: any
+      type: SpawnSyncReturns
 
   - id: fn:test/tests.test.ts#test-inventories-declarations-per-app-preserves-curated-lexical-IDs-and-rejects-ambiguity-removals
     name: null

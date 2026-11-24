@@ -34,7 +34,8 @@ tests:
 
   - id: test:test/data-models.test.mjs#rejects-virtual-tables-despite-SQL-comments-and-rejects-triggers
     name: rejects virtual tables despite SQL comments and rejects triggers
-    description: Exercises SQLite metadata-based rejection of virtual tables and triggers, including commented virtual-table DDL.
+    description: Exercises SQLite metadata-based rejection of virtual tables and triggers, including commented
+      virtual-table DDL.
     kind: integration
     location: test/data-models.test.mjs
 
@@ -53,6 +54,13 @@ tests:
   - id: test:test/functions.test.ts#inventories-one-app-preserves-lexical-IDs-and-annotations-and-refuses-silent-removals
     name: inventories one app, preserves lexical IDs and annotations, and refuses silent removals
     description: Exercises single-app function discovery, catalog formatting, reviewed metadata, and refusal of stale IDs.
+    kind: integration
+    location: test/functions.test.ts
+
+  - id: test:test/functions.test.ts#writes-and-checks-using-the-bundled-analyzer-when-the-project-lacks-the-classic-compiler-API
+    name: writes and checks using the bundled analyzer when the project lacks the classic compiler API
+    description: Runs the built CLI against a project whose TypeScript lacks the classic compiler API, then checks
+      the generated function catalog.
     kind: integration
     location: test/functions.test.ts
 

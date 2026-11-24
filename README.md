@@ -42,7 +42,7 @@ The repository ships three agent-facing skills; each is an instruction-only wrap
 | [`sspc-tests-catalog`](skills/sspc-tests-catalog/SKILL.md) | Write/check one app's test declarations, then review titles, intended-check links, descriptions, and inferred or unclassified test kinds. |
 | [`sspc-data-model-catalog`](skills/sspc-data-model-catalog/SKILL.md) | Initialize a disposable SQLite schema through the app, probe/write/check its physical catalog, then review IDs and authored table and relationship references. |
 
-There is no separate Requirement skill or CLI writer, and no CLI command for operation maps. The data-model map remains authored; the SQLite catalog and map checks do not generate semantic relationships. The shared operation schema is a template, not a generated catalog. The CLI itself is described at [`cli/.sourcespec/`](cli/.sourcespec/).
+There is no separate Requirement skill or CLI writer, and no CLI command for operation maps. The data-model map remains authored; the SQLite catalog and map checks do not generate semantic relationships. The shared operation schema is a template, not a generated catalog. The [CLI guide](cli/README.md) points to its own executable Gherkin, remaining YAML Requirements, and catalogs.
 
 ## Try the example
 
