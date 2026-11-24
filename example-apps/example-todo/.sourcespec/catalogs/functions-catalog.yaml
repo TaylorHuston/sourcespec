@@ -1,5 +1,1054 @@
 # Readable lexical IDs; range suffixes may change. Review links before any refresh.
 functions:
+  - id: fn:features/step-definitions/account.steps.ts#tableRows
+    name: tableRows
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    parameters:
+      - name: table
+        type: DataTable
+        required: true
+    return:
+      type: string[]
+
+  - id: fn:features/step-definitions/account.steps.ts#tableRows.return.table.raw-.map
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: tableRows > return > table.raw().map
+    parameters:
+      - name: "[cell]"
+        type: string[]
+        required: true
+    return:
+      type: string
+
+  - id: fn:features/step-definitions/account.steps.ts#submitAuthForm
+    name: submitAuthForm
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    parameters:
+      - name: world
+        type: TodoWorld
+        required: true
+      - name: register
+        type: boolean
+        required: true
+      - name: username
+        type: string
+        required: true
+      - name: password
+        type: string
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/account.steps.ts#Given-I-am-signed-out
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: Given(I am signed out)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/account.steps.ts#Given-I-am-signed-in-as-string
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: Given(I am signed in as {string})
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: username
+        type: string
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/account.steps.ts#Given-I-am-signed-in-as-string-with-tasks
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: Given(I am signed in as {string} with tasks:)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: username
+        type: string
+        required: true
+      - name: table
+        type: DataTable
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/account.steps.ts#Given-I-am-signed-in-as-string-with-completed-tasks
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: Given(I am signed in as {string} with completed tasks:)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: username
+        type: string
+        required: true
+      - name: table
+        type: DataTable
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/account.steps.ts#Given-an-existing-database-has-unassigned-legacy-tasks
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: Given(an existing database has unassigned legacy tasks:)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: table
+        type: DataTable
+        required: true
+    return:
+      type: void
+
+  - id: fn:features/step-definitions/account.steps.ts#Given-an-account-exists-for-username-string-with-password-string
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: Given(an account exists for username {string} with password {string})
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: username
+        type: string
+        required: true
+      - name: password
+        type: string
+        required: true
+    return:
+      type: void
+
+  - id: fn:features/step-definitions/account.steps.ts#Given-an-account-exists-for-username-string-with-password-string-with-tasks
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: Given(an account exists for username {string} with password {string} with tasks:)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: username
+        type: string
+        required: true
+      - name: password
+        type: string
+        required: true
+      - name: table
+        type: DataTable
+        required: true
+    return:
+      type: void
+
+  - id: fn:features/step-definitions/account.steps.ts#When-I-create-an-account-with-username-string-and-password-string
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: When(I create an account with username {string} and password {string})
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: username
+        type: string
+        required: true
+      - name: password
+        type: string
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/account.steps.ts#When-I-try-to-create-an-account-with-username-string-and-password-string
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: When(I try to create an account with username {string} and password {string})
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: username
+        type: string
+        required: true
+      - name: password
+        type: string
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/account.steps.ts#When-I-sign-in-with-username-string-and-password-string
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: When(I sign in with username {string} and password {string})
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: username
+        type: string
+        required: true
+      - name: password
+        type: string
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/account.steps.ts#When-I-try-to-sign-in-with-username-string-and-password-string
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: When(I try to sign in with username {string} and password {string})
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: username
+        type: string
+        required: true
+      - name: password
+        type: string
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/account.steps.ts#When-I-sign-out
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: When(I sign out)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/account.steps.ts#worldSignOut
+    name: worldSignOut
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    parameters:
+      - name: world
+        type: TodoWorld
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/account.steps.ts#Then-I-see-that-I-am-signed-in-as-string
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: Then(I see that I am signed in as {string})
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: username
+        type: string
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/account.steps.ts#Then-I-see-that-I-am-signed-in-as-string.waitFor
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: Then(I see that I am signed in as {string}) > waitFor
+    parameters: []
+    return:
+      type: void
+
+  - id: fn:features/step-definitions/account.steps.ts#Then-I-remain-signed-out
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: Then(I remain signed out)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/account.steps.ts#Then-I-remain-signed-out.waitFor
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: Then(I remain signed out) > waitFor
+    parameters: []
+    return:
+      type: void
+
+  - id: fn:features/step-definitions/account.steps.ts#Then-I-see-the-authentication-error-string
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: Then(I see the authentication error {string})
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: message
+        type: string
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/account.steps.ts#Then-I-see-the-authentication-error-string.waitFor
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: Then(I see the authentication error {string}) > waitFor
+    parameters: []
+    return:
+      type: void
+
+  - id: fn:features/step-definitions/account.steps.ts#Then-I-do-not-see-the-task-list
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: Then(I do not see the task list)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+    return:
+      type: void
+
+  - id: fn:features/step-definitions/account.steps.ts#Then-unauthenticated-task-requests-are-rejected
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: Then(unauthenticated task requests are rejected)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/account.steps.ts#Given-I-am-signed-out-using-persistent-storage
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: Given(I am signed out using persistent storage)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/account.steps.ts#Then-the-account-password-is-not-stored-in-plaintext
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: Then(the account password is not stored in plaintext)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+    return:
+      type: void
+
+  - id: fn:features/step-definitions/account.steps.ts#When-I-request-account-creation-with-invalid-credentials
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: When(I request account creation with invalid credentials)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/account.steps.ts#Then-the-registration-request-is-refused-without-a-session
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: Then(the registration request is refused without a session)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/account.steps.ts#Then-the-ended-session-can-no-longer-access-tasks
+    name: null
+    location: features/step-definitions/account.steps.ts
+    sourceScope: test
+    context: Then(the ended session can no longer access tasks)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/tasks.steps.ts#Given-the-next-task-save-will-fail
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: Given(the next task save will fail)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+    return:
+      type: void
+
+  - id: fn:features/step-definitions/tasks.steps.ts#Given-the-next-task-removal-will-fail
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: Given(the next task removal will fail)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+    return:
+      type: void
+
+  - id: fn:features/step-definitions/tasks.steps.ts#When-I-add-a-task-string
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: When(I add a task {string})
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: text
+        type: string
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/tasks.steps.ts#When-I-enter-a-blank-task-string
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: When(I enter a blank task {string})
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: inputKind
+        type: string
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/tasks.steps.ts#When-I-reload-the-app
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: When(I reload the app)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/tasks.steps.ts#When-I-toggle-the-task-string
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: When(I toggle the task {string})
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: text
+        type: string
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/tasks.steps.ts#When-I-remove-the-task-string
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: When(I remove the task {string})
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: text
+        type: string
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/tasks.steps.ts#Then-I-see-an-empty-task-list
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: Then(I see an empty task list)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/tasks.steps.ts#Then-I-see-an-empty-task-list.waitFor
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: Then(I see an empty task list) > waitFor
+    parameters: []
+    return:
+      type: void
+
+  - id: fn:features/step-definitions/tasks.steps.ts#Then-I-see-the-tasks
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: Then(I see the tasks:)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: table
+        type: DataTable
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/tasks.steps.ts#Then-I-see-the-tasks.expected-variable.table.raw-.map
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: Then(I see the tasks:) > expected variable > table.raw().map
+    parameters:
+      - name: "[cell]"
+        type: string[]
+        required: true
+    return:
+      type: string
+
+  - id: fn:features/step-definitions/tasks.steps.ts#Then-I-see-the-tasks.waitFor
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: Then(I see the tasks:) > waitFor
+    parameters: []
+    return:
+      type: void
+
+  - id: fn:features/step-definitions/tasks.steps.ts#Then-I-do-not-see-the-task-string
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: Then(I do not see the task {string})
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: text
+        type: string
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/tasks.steps.ts#Then-I-do-not-see-the-task-string.waitFor
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: Then(I do not see the task {string}) > waitFor
+    parameters: []
+    return:
+      type: void
+
+  - id: fn:features/step-definitions/tasks.steps.ts#Then-I-see-the-status-string
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: Then(I see the status {string})
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: text
+        type: string
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/tasks.steps.ts#Then-I-see-the-status-string.waitFor
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: Then(I see the status {string}) > waitFor
+    parameters: []
+    return:
+      type: void
+
+  - id: fn:features/step-definitions/tasks.steps.ts#Then-adding-the-task-is-prevented
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: Then(adding the task is prevented)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+    return:
+      type: void
+
+  - id: fn:features/step-definitions/tasks.steps.ts#Then-I-see-the-task-error-string
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: Then(I see the task error {string})
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: message
+        type: string
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/tasks.steps.ts#Then-I-see-the-task-error-string.waitFor
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: Then(I see the task error {string}) > waitFor
+    parameters: []
+    return:
+      type: void
+
+  - id: fn:features/step-definitions/tasks.steps.ts#Then-the-new-task-draft-still-contains-string
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: Then(the new task draft still contains {string})
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: text
+        type: string
+        required: true
+    return:
+      type: void
+
+  - id: fn:features/step-definitions/tasks.steps.ts#Then-the-task-string-is-completed
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: Then(the task {string} is completed)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: text
+        type: string
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/tasks.steps.ts#Then-the-task-string-is-completed.waitFor
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: Then(the task {string} is completed) > waitFor
+    parameters: []
+    return:
+      type: void
+
+  - id: fn:features/step-definitions/tasks.steps.ts#Given-I-am-signed-in-as-string-using-persistent-storage
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: Given(I am signed in as {string} using persistent storage)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: username
+        type: string
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/tasks.steps.ts#When-I-restart-the-local-service-and-reopen-the-app
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: When(I restart the local service and reopen the app)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/tasks.steps.ts#Then-the-task-string-is-active
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: Then(the task {string} is active)
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+      - name: text
+        type: string
+        required: true
+    return:
+      type: Promise<void>
+
+  - id: fn:features/step-definitions/tasks.steps.ts#Then-the-task-string-is-active.waitFor
+    name: null
+    location: features/step-definitions/tasks.steps.ts
+    sourceScope: test
+    context: Then(the task {string} is active) > waitFor
+    parameters: []
+    return:
+      type: void
+
+  - id: fn:features/support/dom-setup.ts#defineGlobal
+    name: defineGlobal
+    location: features/support/dom-setup.ts
+    sourceScope: test
+    parameters:
+      - name: name
+        type: string
+        required: true
+      - name: value
+        type: unknown
+        required: true
+    return:
+      type: void
+
+  - id: fn:features/support/world.ts#TodoWorld.openMemoryStore
+    name: openMemoryStore
+    location: features/support/world.ts
+    sourceScope: test
+    context: TodoWorld
+    parameters: []
+    return:
+      type: void
+
+  - id: fn:features/support/world.ts#TodoWorld.seedLegacyDatabase
+    name: seedLegacyDatabase
+    location: features/support/world.ts
+    sourceScope: test
+    context: TodoWorld
+    parameters:
+      - name: tasks
+        type: string[]
+        required: true
+    return:
+      type: void
+
+  - id: fn:features/support/world.ts#TodoWorld.seedLegacyDatabase.tasks.forEach
+    name: null
+    location: features/support/world.ts
+    sourceScope: test
+    context: TodoWorld > seedLegacyDatabase > tasks.forEach
+    parameters:
+      - name: text
+        type: string
+        required: true
+      - name: index
+        type: number
+        required: true
+    return:
+      type: void
+
+  - id: fn:features/support/world.ts#TodoWorld.ensureUser
+    name: ensureUser
+    location: features/support/world.ts
+    sourceScope: test
+    context: TodoWorld
+    parameters:
+      - name: username
+        type: string
+        required: true
+      - name: password
+        type: string
+        required: true
+      - name: tasks
+        type: string[]
+        required: false
+      - name: completed
+        type: boolean
+        required: false
+    return:
+      type: void
+
+  - id: fn:features/support/world.ts#TodoWorld.signInDirectly
+    name: signInDirectly
+    location: features/support/world.ts
+    sourceScope: test
+    context: TodoWorld
+    parameters:
+      - name: username
+        type: string
+        required: true
+      - name: tasks
+        type: string[]
+        required: false
+      - name: completed
+        type: boolean
+        required: false
+    return:
+      type: Promise<void>
+
+  - id: fn:features/support/world.ts#TodoWorld.openPersistentStore
+    name: openPersistentStore
+    location: features/support/world.ts
+    sourceScope: test
+    context: TodoWorld
+    parameters: []
+    return:
+      type: void
+
+  - id: fn:features/support/world.ts#TodoWorld.reopenPersistentStore
+    name: reopenPersistentStore
+    location: features/support/world.ts
+    sourceScope: test
+    context: TodoWorld
+    parameters: []
+    return:
+      type: Promise<void>
+
+  - id: fn:features/support/world.ts#TodoWorld.mountApp
+    name: mountApp
+    location: features/support/world.ts
+    sourceScope: test
+    context: TodoWorld
+    parameters: []
+    return:
+      type: Promise<void>
+
+  - id: fn:features/support/world.ts#TodoWorld.mountApp.new-Promise.invokes-setTimeout
+    name: null
+    location: features/support/world.ts
+    sourceScope: test
+    context: TodoWorld > mountApp > new Promise > invokes setTimeout
+    parameters:
+      - name: resolve
+        type: "(value: unknown) => void"
+        required: true
+    return:
+      type: Timeout
+
+  - id: fn:features/support/world.ts#TodoWorld.dispatchApi
+    name: dispatchApi
+    location: features/support/world.ts
+    sourceScope: test
+    context: TodoWorld
+    parameters:
+      - name: input
+        type: string | URL | Request
+        required: true
+      - name: init
+        type: RequestInit | undefined
+        required: false
+    return:
+      type: Promise<Response>
+
+  - id: fn:features/support/world.ts#TodoWorld.dispatchApi.new-Headers-init.headers-.forEach
+    name: null
+    location: features/support/world.ts
+    sourceScope: test
+    context: TodoWorld > dispatchApi > new Headers(init.headers).forEach
+    parameters:
+      - name: value
+        type: string
+        required: true
+      - name: key
+        type: string
+        required: true
+    return:
+      type: void
+
+  - id: fn:features/support/world.ts#TodoWorld.dispatchApi.requestHeaders.cookie-assignment.this.cookies.entries-.map
+    name: null
+    location: features/support/world.ts
+    sourceScope: test
+    context: TodoWorld > dispatchApi > requestHeaders.cookie assignment > [...this.cookies.entries()].map
+    parameters:
+      - name: "[k, v]"
+        type: "[string, string]"
+        required: true
+    return:
+      type: string
+
+  - id: fn:features/support/world.ts#TodoWorld.dispatchApi.done-variable.new-Promise
+    name: null
+    location: features/support/world.ts
+    sourceScope: test
+    context: TodoWorld > dispatchApi > done variable > new Promise
+    parameters:
+      - name: resolve
+        type: "(value: void | PromiseLike<void>) => void"
+        required: true
+    return:
+      type: void
+
+  - id: fn:features/support/world.ts#TodoWorld.dispatchApi.serverResponse-variable.setHeader
+    name: setHeader
+    location: features/support/world.ts
+    sourceScope: test
+    context: TodoWorld > dispatchApi > serverResponse variable
+    parameters:
+      - name: name
+        type: string
+        required: true
+      - name: value
+        type: string | string[]
+        required: true
+    return:
+      type: void
+
+  - id: fn:features/support/world.ts#TodoWorld.dispatchApi.serverResponse-variable.setHeader.value.forEach
+    name: null
+    location: features/support/world.ts
+    sourceScope: test
+    context: TodoWorld > dispatchApi > serverResponse variable > setHeader > value.forEach
+    parameters:
+      - name: item
+        type: string
+        required: true
+    return:
+      type: void
+
+  - id: fn:features/support/world.ts#TodoWorld.dispatchApi.serverResponse-variable.getHeader
+    name: getHeader
+    location: features/support/world.ts
+    sourceScope: test
+    context: TodoWorld > dispatchApi > serverResponse variable
+    parameters:
+      - name: name
+        type: string
+        required: true
+    return:
+      type: undefined | string
+
+  - id: fn:features/support/world.ts#TodoWorld.dispatchApi.serverResponse-variable.writeHead
+    name: writeHead
+    location: features/support/world.ts
+    sourceScope: test
+    context: TodoWorld > dispatchApi > serverResponse variable
+    parameters:
+      - name: code
+        type: number
+        required: true
+      - name: headers
+        type: Record<string, string | string[]> | undefined
+        required: false
+    return:
+      type: void
+
+  - id: fn:features/support/world.ts#TodoWorld.dispatchApi.serverResponse-variable.end
+    name: end
+    location: features/support/world.ts
+    sourceScope: test
+    context: TodoWorld > dispatchApi > serverResponse variable
+    parameters:
+      - name: chunk
+        type: string | Buffer<ArrayBufferLike> | undefined
+        required: false
+    return:
+      type: void
+
+  - id: fn:features/support/world.ts#TodoWorld.installFetch
+    name: installFetch
+    location: features/support/world.ts
+    sourceScope: test
+    context: TodoWorld
+    parameters: []
+    return:
+      type: void
+
+  - id: fn:features/support/world.ts#TodoWorld.installFetch.globalThis.fetch-assignment
+    name: null
+    location: features/support/world.ts
+    sourceScope: test
+    context: TodoWorld > installFetch > globalThis.fetch assignment
+    parameters:
+      - name: input
+        type: string | URL | Request
+        required: true
+      - name: init
+        type: RequestInit | undefined
+        required: false
+    return:
+      type: Promise<Response>
+
+  - id: fn:features/support/world.ts#TodoWorld.cleanupTempDir
+    name: cleanupTempDir
+    location: features/support/world.ts
+    sourceScope: test
+    context: TodoWorld
+    parameters: []
+    return:
+      type: void
+
+  - id: fn:features/support/world.ts#TodoWorld.teardown
+    name: teardown
+    location: features/support/world.ts
+    sourceScope: test
+    context: TodoWorld
+    parameters: []
+    return:
+      type: void
+
+  - id: fn:features/support/world.ts#Before
+    name: null
+    location: features/support/world.ts
+    sourceScope: test
+    context: Before
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+    return:
+      type: void
+
+  - id: fn:features/support/world.ts#After
+    name: null
+    location: features/support/world.ts
+    sourceScope: test
+    context: After
+    parameters:
+      - name: this
+        type: TodoWorld
+        required: true
+    return:
+      type: void
+
   - id: fn:server/auth-api.ts#credentials
     name: credentials
     location: server/auth-api.ts
