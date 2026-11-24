@@ -29,6 +29,10 @@ This public repository is an experimental, local-first SourceSpec playground. It
 
 Install the CLI explicitly via `cli/scripts/install-local.mjs` to place shared schemas under `~/.sourcespec/schema/`. The CLI reads those installed schemas for all checks and writes, not app-local copies. The installer refuses to overwrite differing schemas; review updates deliberately. Catalog YAML separates each consecutive function entry with one blank line. JSON Schema validates parsed records, while `catalog:check` enforces the serialized spacing. Required `sourceScope` classifies the owning source as `application`, `test`, `tooling`, or `unclassified`; it does not turn a callback into a test declaration. The TypeScript adapter uses path conventions and preserves reviewed overrides; other languages require their own adapters. Function IDs are readable project-relative lexical paths (`fn:<file>#<owner.function>`), not hashes. Function `location` is a file path, not an offset; `context` is a searchable hint for anonymous functions. Only ambiguous paths or context-free callbacks use explicit position-dependent UTF-16 range suffixes. Moves, renames, new collisions, and range shifts require link review; never transfer authored links automatically. Do not edit the generated catalog by hand. Do not prune IDs until reviewing removed functions and references.
 
+## Planning skills
+
+See the [SourceSpec skills guide](skills/README.md) for Idea documents, behavioral Change proposals, Implementation Briefs, and ADRs. Keep proposed behavior separate from the accepted baseline and technical handoff separate from implementation authority. Keep populated private planning out of this public repository and keep installed skill copies synchronized with their source directories.
+
 ## Change and verification workflow
 
 1. From `example-apps/example-todo/`, inspect the affected app source, tests, OpenAPI contract, SourceSpec records, and catalog entries. Prefer the smallest change consistent with current behavior. Schema-defined YAML field names keep their casing; filenames are kebab-case.

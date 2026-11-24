@@ -34,7 +34,7 @@ The [`@sourcespec/cli`](cli/package.json) package contains TypeScript/JavaScript
 
 Pass `--app /absolute/path/to/app` to each command. The data-model command additionally requires `--sqlite` pointing to a disposable database initialized by the app (the todo scripts create and remove one for every run); it refuses views, triggers, or virtual tables rather than silently omitting them. Only `sspc-functions` also accepts `--project /absolute/path/to/repo --scope <relative-owned-directory|@root>` for projects with shared configuration; `@root` inventories direct root tooling, not sibling apps. The three inventory commands accept `--force` **only with `write`**: it replaces the previous catalog, discards curated metadata and old IDs, and never repairs authored links. Normal writes fail closed on removed or ambiguous identities. Review the source, generated diff, and affected links before any forced replacement.
 
-The repository ships three agent-facing skills; each is an instruction-only wrapper around that CLI, with no bundled generators, schemas, or dependencies:
+The [skills guide](skills/README.md) covers six skills for Idea development, behavioral Change proposals, Implementation Briefs, and ADRs. They carry templates and stop before execution. The three catalog skills below wrap the CLI without bundling generators, schemas, or dependencies:
 
 | Skill | Purpose |
 | --- | --- |
