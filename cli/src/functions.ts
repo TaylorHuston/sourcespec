@@ -56,15 +56,28 @@ if (scoped && (!ownedPath || ownedPath === '..' || ownedPath.startsWith(`..${sep
   throw new Error('--scope must stay inside the project root')
 }
 
-// Use the project's installed TypeScript when present; inference otherwise drifts across compiler versions.
+// Prefer the project's compiler when it supplies the classic API this adapter uses.
 const requireFromProject = createRequire(join(projectRoot, 'package.json'))
-let ts: typeof skillTs = skillTs
-let usingProjectTypescript = false
+let projectCompilerPath: string | undefined
 try {
-  ts = requireFromProject('typescript') as typeof skillTs
-  usingProjectTypescript = true
+  projectCompilerPath = requireFromProject.resolve('typescript')
 } catch (error) {
   if ((error as NodeJS.ErrnoException).code !== 'MODULE_NOT_FOUND') throw error
+}
+let ts: typeof skillTs = skillTs
+let usingProjectTypescript = false
+if (projectCompilerPath) {
+  const projectCompiler = requireFromProject(projectCompilerPath) as Partial<typeof skillTs> | null
+  if (typeof projectCompiler?.sys?.readFile === 'function' &&
+      typeof projectCompiler.readConfigFile === 'function' &&
+      typeof projectCompiler.parseJsonConfigFileContent === 'function' &&
+      typeof projectCompiler.createProgram === 'function') {
+    ts = projectCompiler as typeof skillTs
+    usingProjectTypescript = true
+  } else {
+    const version = typeof projectCompiler?.version === 'string' ? ` ${projectCompiler.version}` : ''
+    console.warn(`Project TypeScript${version} lacks the classic compiler API; using bundled TypeScript ${skillTs.version} for catalog analysis (inferred types may differ).`)
+  }
 }
 
 const catalogFile = join(appRoot, `.sourcespec/catalogs/functions-catalog${rootOnly ? '-root' : ''}.yaml`)
@@ -413,7 +426,7 @@ if (mode === '--probe') {
   }
   console.log(`Probe: ${definitions} definitions in ${files.length} source files; ${records.length} provisionally recordable; ${identityIssues.length} identity issue(s).`)
   console.log(`Excluded ${signatureOnly} signature-only declaration(s) without bodies (not implementations).`)
-  console.log(`Scope: ${appRoot}; TypeScript: ${usingProjectTypescript ? 'project installation' : 'CLI fallback (types may differ)'}.`)
+  console.log(`Scope: ${appRoot}; TypeScript: ${usingProjectTypescript ? `project installation ${ts.version}` : `CLI fallback ${ts.version} (types may differ)`}.`)
   console.log(`Files by top-level directory: ${[...byDirectory].map(([name, count]) => `${name}=${count}`).join(', ')}`)
   console.log(`Skipped generated/local directories (${skippedDirectories.length}): ${skippedDirectories.slice(0, 20).join(', ') || 'none'}${skippedDirectories.length > 20 ? ', ...' : ''}.`)
   const issueKinds = new Map<string, number>()

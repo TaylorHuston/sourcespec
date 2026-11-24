@@ -113,6 +113,29 @@ test('inventories one app, preserves lexical IDs and annotations, and refuses si
   }
 })
 
+test('writes and checks using the bundled analyzer when the project lacks the classic compiler API', () => {
+  const app = mkdtempSync(join(tmpdir(), 'sspc-native-typescript-'))
+  try {
+    const module = join(app, 'node_modules/typescript')
+    mkdirSync(module, { recursive: true })
+    // The native TypeScript package currently exposes version fields, not the compiler API.
+    writeFileSync(join(module, 'index.js'), 'exports.version = "7.0.2"; exports.versionMajorMinor = "7.0";\n')
+    writeFileSync(join(app, 'package.json'), '{"name":"native-typescript-fixture","private":true}')
+    writeFileSync(join(app, 'tsconfig.json'), '{"compilerOptions":{"target":"ES2022"}}')
+    writeFileSync(join(app, 'index.ts'), 'export function value(input: number) { return input + 1 }\n')
+    for (const mode of ['--write', '--check'] as const) {
+      const result = run(app, mode)
+      assert.equal(result.status, 0, result.stderr)
+      assert.match(result.stderr, /TypeScript 7\.0\.2.*classic compiler API.*bundled TypeScript/)
+    }
+    const catalog = YAML.parse(readFileSync(join(app, '.sourcespec/catalogs/functions-catalog.yaml'), 'utf8'))
+    assert.equal(catalog.functions[0].id, 'fn:index.ts#value')
+    assert.equal(catalog.functions[0].return.type, 'number')
+  } finally {
+    rmSync(app, { recursive: true, force: true })
+  }
+})
+
 test('binds decorated fields, class callbacks, and default exports across harmless reordering', () => {
   const app = mkdtempSync(join(tmpdir(), 'sspc-semantic-'))
   const catalog = join(app, '.sourcespec/catalogs/functions-catalog.yaml')
