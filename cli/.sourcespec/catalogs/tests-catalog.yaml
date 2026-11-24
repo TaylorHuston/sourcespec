@@ -76,6 +76,13 @@ tests:
     kind: integration
     location: test/functions.test.ts
 
+  - id: test:test/functions.test.ts#exports-exact-source-ranges-for-a-fresh-catalog-without-rewriting-it
+    name: exports exact source ranges for a fresh catalog without rewriting it
+    description: Checks exact function entry anchors, UTF-16 ranges, identity stability, and refusal to export
+      stale catalog locations without writing.
+    kind: integration
+    location: test/functions.test.ts
+
   - id: test:test/identity.test.ts#normal-catalog-writes-lexical-IDs-preserves-annotations-and-refuses-range-churn
     name: normal catalog writes lexical IDs, preserves annotations, and refuses range churn
     description: Exercises lexical IDs, UTF-16 range fallback, preserved annotations, and refusal of shifted IDs.

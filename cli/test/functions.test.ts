@@ -11,11 +11,11 @@ import { schemaEnv } from './schema-fixture.js'
 const cliRoot = fileURLToPath(new URL('../', import.meta.url))
 const script = join(cliRoot, 'dist/sourcespec.js')
 
-function run(app: string, mode: '--probe' | '--write' | '--check') {
+function run(app: string, mode: '--probe' | '--write' | '--check' | '--locations') {
   return spawnSync(process.execPath, [script, 'sspc-functions', mode.slice(2), '--app', app], { encoding: 'utf8', env: schemaEnv })
 }
 
-function runScope(project: string, scope: string, mode: '--probe' | '--write' | '--check') {
+function runScope(project: string, scope: string, mode: '--probe' | '--write' | '--check' | '--locations') {
   return spawnSync(process.execPath, [script, 'sspc-functions', mode.slice(2), '--project', project, '--scope', scope], { encoding: 'utf8', env: schemaEnv })
 }
 
@@ -231,7 +231,68 @@ test('probes a monorepo-owned scope before writing, including assignment callbac
     assert(withRanges.filter((entry) => entry.location === 'broken.ts').every((entry) => entry.id.includes('@utf16:')))
     const finalCheck = runScope(project, 'server', '--check')
     assert.equal(finalCheck.status, 0, finalCheck.stderr)
+
+    const before = readFileSync(catalog)
+    const positions = runScope(project, 'server', '--locations')
+    assert.equal(positions.status, 0, positions.stderr)
+    const index = JSON.parse(positions.stdout)
+    assert.equal(index.version, 1)
+    const expectedFiles = new Map<string, string>()
+    for (const entry of withRanges) expectedFiles.set(entry.id, entry.location)
+    for (const entry of index.functions) {
+      assert.equal(entry.file, expectedFiles.get(entry.id), entry.id)
+      assert(expectedFiles.delete(entry.id), `Unexpected or duplicate location: ${entry.id}`)
+    }
+    assert.equal(expectedFiles.size, 0)
+    const overload = index.functions.find((entry: { file: string }) => entry.file === 'handler.ts')
+    assert.deepEqual(overload.start, { line: 3, column: 1 })
+    assert.deepEqual(overload.entries, [{ line: 3, column: 1 }, { line: 3, column: 8 }])
+
+    writeFileSync(join(project, 'server/added.ts'), 'export function added() {}\n')
+    const stale = runScope(project, 'server', '--locations')
+    assert.equal(stale.status, 1)
+    assert.match(stale.stderr, /catalog is stale/)
+    assert.equal(stale.stdout, '')
+    assert.deepEqual(readFileSync(catalog), before)
   } finally {
     rmSync(project, { recursive: true, force: true })
+  }
+})
+
+test('exports exact source ranges for a fresh catalog without rewriting it', () => {
+  const app = mkdtempSync(join(tmpdir(), 'sspc-function-locations-'))
+  const catalog = join(app, '.sourcespec/catalogs/functions-catalog.yaml')
+  const source = join(app, 'index.ts')
+  try {
+    writeFileSync(join(app, 'package.json'), '{"private":true}')
+    writeFileSync(join(app, 'tsconfig.json'), '{"compilerOptions":{"target":"ES2022"}}')
+    const original = 'export function outside() {\n  function inside() { return \"📍\" }\n  return inside()\n}\n'
+    writeFileSync(source, original)
+    const created = run(app, '--write')
+    assert.equal(created.status, 0, created.stderr)
+    const before = readFileSync(catalog)
+    const positions = run(app, '--locations')
+    assert.equal(positions.status, 0, positions.stderr)
+    assert.deepEqual(JSON.parse(positions.stdout), {
+      version: 1,
+      functions: [
+        { id: 'fn:index.ts#outside', file: 'index.ts', start: { line: 1, column: 1 }, end: { line: 4, column: 2 }, entries: [{ line: 1, column: 1 }, { line: 1, column: 8 }] },
+        { id: 'fn:index.ts#outside.inside', file: 'index.ts', start: { line: 2, column: 3 }, end: { line: 2, column: original.split('\n')[1].length + 1 }, entries: [{ line: 2, column: 3 }] },
+      ],
+    })
+    writeFileSync(source, '\n' + original)
+    const moved = run(app, '--locations')
+    assert.equal(moved.status, 0, moved.stderr)
+    const movedOutside = JSON.parse(moved.stdout).functions[0]
+    assert.equal(movedOutside.id, 'fn:index.ts#outside')
+    assert.deepEqual(movedOutside.start, { line: 2, column: 1 })
+    writeFileSync(source, original + 'export function added() {}\n')
+    const stale = run(app, '--locations')
+    assert.equal(stale.status, 1)
+    assert.match(stale.stderr, /catalog is stale/)
+    assert.equal(stale.stdout, '')
+    assert.deepEqual(readFileSync(catalog), before)
+  } finally {
+    rmSync(app, { recursive: true, force: true })
   }
 })

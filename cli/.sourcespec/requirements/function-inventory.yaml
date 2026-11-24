@@ -70,3 +70,21 @@ scenarios:
         checks: Checks readable identities and UTF-16 suffixes for collisions.
       - test: test:test/identity.test.ts#normal-catalog-writes-lexical-IDs-preserves-annotations-and-refuses-range-churn
         checks: Checks UTF-16 offsets and refusal to silently shift IDs.
+  - id: read-only-locations
+    name: Locate cataloged implementations in current source
+    given:
+      - The selected scope has an existing function catalog.
+    when:
+      - The operator requests sspc-functions locations.
+    then:
+      - A current catalog yields a source range and exact entry positions for each existing function ID.
+      - A stale catalog yields no location index.
+      - The catalog is not rewritten.
+    implementedBy:
+      - function: fn:src/functions.ts#functionLocation
+        role: Derives ranges and entry anchors from callable definitions without changing catalog identities.
+    verifiedBy:
+      - test: test:test/functions.test.ts#exports-exact-source-ranges-for-a-fresh-catalog-without-rewriting-it
+        checks: Asserts ranges, stable IDs, and read-only rejection of a stale catalog for a standalone app.
+      - test: test:test/functions.test.ts#probes-a-monorepo-owned-scope-before-writing-including-assignment-callbacks-and-source-ownership
+        checks: Asserts scope-relative files, owned IDs only, and read-only rejection of a stale scoped catalog.

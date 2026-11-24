@@ -837,11 +837,11 @@ functions:
     return:
       type: string
 
-  - id: fn:src/functions.ts#conciseType.return.new-Set.invokes-conciseType.type.types.map@utf16:12092-12151:ArrowFunction
+  - id: fn:src/functions.ts#conciseType.return.new-Set.invokes-conciseType.type.types.map@utf16:12143-12202:ArrowFunction
     name: null
     location: src/functions.ts
     sourceScope: application
-    context: conciseType > return > new Set > invokes conciseType > type.types.map > @utf16:12092-12151:ArrowFunction
+    context: conciseType > return > new Set > invokes conciseType > type.types.map > @utf16:12143-12202:ArrowFunction
     parameters:
       - name: part
         type: skillTs.Type
@@ -849,11 +849,11 @@ functions:
     return:
       type: string
 
-  - id: fn:src/functions.ts#conciseType.return.new-Set.invokes-conciseType.type.types.map@utf16:12270-12329:ArrowFunction
+  - id: fn:src/functions.ts#conciseType.return.new-Set.invokes-conciseType.type.types.map@utf16:12321-12380:ArrowFunction
     name: null
     location: src/functions.ts
     sourceScope: application
-    context: conciseType > return > new Set > invokes conciseType > type.types.map > @utf16:12270-12329:ArrowFunction
+    context: conciseType > return > new Set > invokes conciseType > type.types.map > @utf16:12321-12380:ArrowFunction
     parameters:
       - name: part
         type: skillTs.Type
@@ -1057,6 +1057,50 @@ functions:
         required: true
     return:
       type: void
+
+  - id: fn:src/functions.ts#functionLocation
+    name: functionLocation
+    location: src/functions.ts
+    sourceScope: application
+    parameters:
+      - name: source
+        type: skillTs.SourceFile
+        required: true
+      - name: node
+        type: FunctionNode
+        required: true
+      - name: id
+        type: string
+        required: true
+      - name: file
+        type: string
+        required: true
+    return:
+      type: FunctionLocation
+
+  - id: fn:src/functions.ts#functionLocation.position
+    name: position
+    location: src/functions.ts
+    sourceScope: application
+    context: functionLocation
+    parameters:
+      - name: offset
+        type: number
+        required: true
+    return:
+      type: object
+
+  - id: fn:src/functions.ts#functionLocation.keyword-variable.node.getChildren-source-.find
+    name: null
+    location: src/functions.ts
+    sourceScope: application
+    context: functionLocation > keyword variable > node.getChildren(source).find
+    parameters:
+      - name: child
+        type: skillTs.Node
+        required: true
+    return:
+      type: boolean
 
   - id: fn:src/functions.ts#visit
     name: visit
@@ -2219,7 +2263,7 @@ functions:
         type: string
         required: true
       - name: mode
-        type: '"--write" | "--probe" | "--check"'
+        type: '"--write" | "--probe" | "--check" | "--locations"'
         required: true
     return:
       type: SpawnSyncReturns
@@ -2236,7 +2280,7 @@ functions:
         type: string
         required: true
       - name: mode
-        type: '"--write" | "--probe" | "--check"'
+        type: '"--write" | "--probe" | "--check" | "--locations"'
         required: true
     return:
       type: SpawnSyncReturns
@@ -2263,12 +2307,12 @@ functions:
     return:
       type: string
 
-  - id: fn:test/functions.test.ts#test-inventories-one-app-preserves-lexical-IDs-and-annotations-and-refuses-silent-removals.assert.deepEqual.entries.map@utf16:3140-3175:ArrowFunction
+  - id: fn:test/functions.test.ts#test-inventories-one-app-preserves-lexical-IDs-and-annotations-and-refuses-silent-removals.assert.deepEqual.entries.map@utf16:3172-3207:ArrowFunction
     name: null
     location: test/functions.test.ts
     sourceScope: test
     context: test(inventories one app, preserves lexical IDs and annotations, and refuses silent removals) >
-      assert.deepEqual > entries.map > @utf16:3140-3175:ArrowFunction
+      assert.deepEqual > entries.map > @utf16:3172-3207:ArrowFunction
     parameters:
       - name: entry
         type: "{ id: string; }"
@@ -2276,12 +2320,12 @@ functions:
     return:
       type: string
 
-  - id: fn:test/functions.test.ts#test-inventories-one-app-preserves-lexical-IDs-and-annotations-and-refuses-silent-removals.assert.entries.some@utf16:3250-3313:ArrowFunction
+  - id: fn:test/functions.test.ts#test-inventories-one-app-preserves-lexical-IDs-and-annotations-and-refuses-silent-removals.assert.entries.some@utf16:3282-3345:ArrowFunction
     name: null
     location: test/functions.test.ts
     sourceScope: test
     context: test(inventories one app, preserves lexical IDs and annotations, and refuses silent removals) >
-      assert > entries.some > @utf16:3250-3313:ArrowFunction
+      assert > entries.some > @utf16:3282-3345:ArrowFunction
     parameters:
       - name: entry
         type: "{ id: string; }"
@@ -2328,12 +2372,12 @@ functions:
     return:
       type: string
 
-  - id: fn:test/functions.test.ts#test-inventories-one-app-preserves-lexical-IDs-and-annotations-and-refuses-silent-removals.assert.entries.some@utf16:4398-4478:ArrowFunction
+  - id: fn:test/functions.test.ts#test-inventories-one-app-preserves-lexical-IDs-and-annotations-and-refuses-silent-removals.assert.entries.some@utf16:4430-4510:ArrowFunction
     name: null
     location: test/functions.test.ts
     sourceScope: test
     context: test(inventories one app, preserves lexical IDs and annotations, and refuses silent removals) >
-      assert > entries.some > @utf16:4398-4478:ArrowFunction
+      assert > entries.some > @utf16:4430-4510:ArrowFunction
     parameters:
       - name: entry
         type: "{ context?: string; }"
@@ -2341,12 +2385,12 @@ functions:
     return:
       type: undefined | boolean
 
-  - id: fn:test/functions.test.ts#test-inventories-one-app-preserves-lexical-IDs-and-annotations-and-refuses-silent-removals.assert.entries.some@utf16:4505-4574:ArrowFunction
+  - id: fn:test/functions.test.ts#test-inventories-one-app-preserves-lexical-IDs-and-annotations-and-refuses-silent-removals.assert.entries.some@utf16:4537-4606:ArrowFunction
     name: null
     location: test/functions.test.ts
     sourceScope: test
     context: test(inventories one app, preserves lexical IDs and annotations, and refuses silent removals) >
-      assert > entries.some > @utf16:4505-4574:ArrowFunction
+      assert > entries.some > @utf16:4537-4606:ArrowFunction
     parameters:
       - name: entry
         type: "{ context?: string; }"
@@ -2354,12 +2398,12 @@ functions:
     return:
       type: undefined | boolean
 
-  - id: fn:test/functions.test.ts#test-inventories-one-app-preserves-lexical-IDs-and-annotations-and-refuses-silent-removals.assert.entries.some@utf16:4601-4669:ArrowFunction
+  - id: fn:test/functions.test.ts#test-inventories-one-app-preserves-lexical-IDs-and-annotations-and-refuses-silent-removals.assert.entries.some@utf16:4633-4701:ArrowFunction
     name: null
     location: test/functions.test.ts
     sourceScope: test
     context: test(inventories one app, preserves lexical IDs and annotations, and refuses silent removals) >
-      assert > entries.some > @utf16:4601-4669:ArrowFunction
+      assert > entries.some > @utf16:4633-4701:ArrowFunction
     parameters:
       - name: entry
         type: "{ location: string; }"
@@ -2393,12 +2437,12 @@ functions:
     return:
       type: string
 
-  - id: fn:test/functions.test.ts#test-inventories-one-app-preserves-lexical-IDs-and-annotations-and-refuses-silent-removals.assert.deepEqual.entries.map@utf16:5256-5291:ArrowFunction
+  - id: fn:test/functions.test.ts#test-inventories-one-app-preserves-lexical-IDs-and-annotations-and-refuses-silent-removals.assert.deepEqual.entries.map@utf16:5288-5323:ArrowFunction
     name: null
     location: test/functions.test.ts
     sourceScope: test
     context: test(inventories one app, preserves lexical IDs and annotations, and refuses silent removals) >
-      assert.deepEqual > entries.map > @utf16:5256-5291:ArrowFunction
+      assert.deepEqual > entries.map > @utf16:5288-5323:ArrowFunction
     parameters:
       - name: entry
         type: "{ id: string; }"
@@ -2489,12 +2533,12 @@ functions:
     return:
       type: boolean
 
-  - id: fn:test/functions.test.ts#test-binds-decorated-fields-class-callbacks-and-default-exports-across-harmless-reordering.assert.entries.some@utf16:10429-10502:ArrowFunction
+  - id: fn:test/functions.test.ts#test-binds-decorated-fields-class-callbacks-and-default-exports-across-harmless-reordering.assert.entries.some@utf16:10461-10534:ArrowFunction
     name: null
     location: test/functions.test.ts
     sourceScope: test
     context: test(binds decorated fields, class callbacks, and default exports across harmless reordering) >
-      assert > entries.some > @utf16:10429-10502:ArrowFunction
+      assert > entries.some > @utf16:10461-10534:ArrowFunction
     parameters:
       - name: entry
         type: "{ id: string; name?: string; context?: string; parameters: { name: string; type: string; }[]; }"
@@ -2502,12 +2546,12 @@ functions:
     return:
       type: undefined | boolean
 
-  - id: fn:test/functions.test.ts#test-binds-decorated-fields-class-callbacks-and-default-exports-across-harmless-reordering.assert.entries.some@utf16:10529-10610:ArrowFunction
+  - id: fn:test/functions.test.ts#test-binds-decorated-fields-class-callbacks-and-default-exports-across-harmless-reordering.assert.entries.some@utf16:10561-10642:ArrowFunction
     name: null
     location: test/functions.test.ts
     sourceScope: test
     context: test(binds decorated fields, class callbacks, and default exports across harmless reordering) >
-      assert > entries.some > @utf16:10529-10610:ArrowFunction
+      assert > entries.some > @utf16:10561-10642:ArrowFunction
     parameters:
       - name: entry
         type: "{ id: string; name?: string; context?: string; parameters: { name: string; type: string; }[]; }"
@@ -2515,12 +2559,12 @@ functions:
     return:
       type: undefined | boolean
 
-  - id: fn:test/functions.test.ts#test-binds-decorated-fields-class-callbacks-and-default-exports-across-harmless-reordering.assert.entries.some@utf16:10637-10682:ArrowFunction
+  - id: fn:test/functions.test.ts#test-binds-decorated-fields-class-callbacks-and-default-exports-across-harmless-reordering.assert.entries.some@utf16:10669-10714:ArrowFunction
     name: null
     location: test/functions.test.ts
     sourceScope: test
     context: test(binds decorated fields, class callbacks, and default exports across harmless reordering) >
-      assert > entries.some > @utf16:10637-10682:ArrowFunction
+      assert > entries.some > @utf16:10669-10714:ArrowFunction
     parameters:
       - name: entry
         type: "{ id: string; name?: string; context?: string; parameters: { name: string; type: string; }[]; }"
@@ -2666,6 +2710,28 @@ functions:
         required: true
     return:
       type: boolean
+
+  - id: fn:test/functions.test.ts#test-probes-a-monorepo-owned-scope-before-writing-including-assignment-callbacks-and-source-ownership.overload-variable.index.functions.find
+    name: null
+    location: test/functions.test.ts
+    sourceScope: test
+    context: test(probes a monorepo-owned scope before writing, including assignment callbacks and source
+      ownership) > overload variable > index.functions.find
+    parameters:
+      - name: entry
+        type: "{ file: string; }"
+        required: true
+    return:
+      type: boolean
+
+  - id: fn:test/functions.test.ts#test-exports-exact-source-ranges-for-a-fresh-catalog-without-rewriting-it
+    name: null
+    location: test/functions.test.ts
+    sourceScope: test
+    context: test(exports exact source ranges for a fresh catalog without rewriting it)
+    parameters: []
+    return:
+      type: void
 
   - id: fn:test/identity.test.ts#run-variable
     name: null

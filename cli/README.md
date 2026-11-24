@@ -11,6 +11,7 @@ node cli/scripts/install-local.mjs
 node cli/dist/sourcespec.js sspc-functions probe --app /absolute/path/to/app
 node cli/dist/sourcespec.js sspc-functions write --app /absolute/path/to/app
 node cli/dist/sourcespec.js sspc-functions check --app /absolute/path/to/app
+node cli/dist/sourcespec.js sspc-functions locations --app /absolute/path/to/app
 node cli/dist/sourcespec.js sspc-tests write --app /absolute/path/to/app
 node cli/dist/sourcespec.js sspc-tests check --app /absolute/path/to/app
 node cli/dist/sourcespec.js sspc-data-models probe --app /absolute/path/to/app --sqlite /absolute/path/to/disposable-schema.sqlite
@@ -42,6 +43,6 @@ node cli/dist/sourcespec.js sspc-tests check --app "$app"
 node cli/dist/sourcespec.js sspc-requirements check --app "$app"
 ```
 
-Catalog links are navigation pointers, not coverage or test results.
+`sspc-functions locations` checks the existing function catalog, then emits a read-only JSON index to stdout (`version: 1`, `functions`). Each record contains its catalog `id`, an app- or scope-relative `file`, and a `start`, exclusive `end`, and exact `entries` positions. Positions use one-based lines and UTF-16 columns. A declaration may expose more than one entry anchor (for example, the `export` and `function` starts). Stale catalogs produce no index. The command does not change the schema, catalog, or ID rules. Ranges describe source definitions, not execution; consumers must establish their own observed links. Catalog links are navigation pointers, not coverage or test results.
 
 The example todo app invokes the checkout's built CLI. Install it into `~/.sourcespec/` before running its checks (the checkout CLI also reads the installed schemas). CLI tests use disposable homes; they do not depend on or modify the user's installation.

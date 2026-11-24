@@ -26,12 +26,12 @@ type FunctionRecord = {
 }
 
 const args = process.argv.slice(2)
-const mode = args.at(-1) as '--probe' | '--check' | '--write'
+const mode = args.at(-1) as '--probe' | '--check' | '--write' | '--locations'
 const force = mode === '--write' && args.at(-2) === '--force'
 const scoped = args[0] === '--project' && args[2] === '--scope' && args.length === (force ? 6 : 5)
 const standalone = args[0] === '--app' && args.length === (force ? 4 : 3)
-if ((!scoped && !standalone) || !['--probe', '--check', '--write'].includes(mode)) {
-  throw new Error('Usage: sourcespec sspc-functions probe|check|write --app <absolute-app-root> [--force for write] OR sourcespec sspc-functions probe|check|write --project <absolute-config-root> --scope <relative-owned-directory|@root> [--force for write]')
+if ((!scoped && !standalone) || !['--probe', '--check', '--write', '--locations'].includes(mode)) {
+  throw new Error('Usage: sourcespec sspc-functions probe|check|write|locations --app <absolute-app-root> [--force for write] OR sourcespec sspc-functions probe|check|write|locations --project <absolute-config-root> --scope <relative-owned-directory|@root> [--force for write]')
 }
 const projectPath = args[1]
 if (projectPath !== resolve(projectPath)) throw new Error('--app/--project must be an absolute path')
@@ -332,6 +332,24 @@ const baseCounts = new Map<string, number>()
 const seen = new Set<string>()
 const used = new Set<string>()
 const records: FunctionRecord[] = []
+type Position = { line: number; column: number }
+type FunctionLocation = { id: string; file: string; start: Position; end: Position; entries: Position[] }
+const locations: FunctionLocation[] = []
+
+function functionLocation(source: TS.SourceFile, node: FunctionNode, id: string, file: string): FunctionLocation {
+  function position(offset: number) {
+    const { line, character } = source.getLineAndCharacterOfPosition(offset)
+    return { line: line + 1, column: character + 1 }
+  }
+  const startOffset = node.getStart(source)
+  const start = position(startOffset)
+  const entries = [start]
+  // A compiled declaration can start at the function keyword instead of its
+  // export/modifier. These are explicit anchors, not containment matches.
+  const keyword = node.getChildren(source).find((child) => child.kind === ts.SyntaxKind.FunctionKeyword)
+  if (keyword && keyword.getStart(source) !== startOffset) entries.push(position(keyword.getStart(source)))
+  return { id, file: file.split(sep).join('/'), start, end: position(node.getEnd()), entries }
+}
 type IdentityIssue = { kind: 'collision' | 'invalid-record' | 'missing-source'; location: string; message: string }
 const identityIssues: IdentityIssue[] = []
 let signatureOnly = 0
@@ -399,7 +417,10 @@ for (const file of files) {
           },
         }
         if (!validate(record)) identityIssues.push({ kind: 'invalid-record', location, message: `Generated invalid function at ${location}: ${JSON.stringify(validate.errors)}` })
-        else records.push(record)
+        else {
+          records.push(record)
+          if (mode === '--locations') locations.push(functionLocation(source!, node, id, location))
+        }
       }
     }
     ts.forEachChild(node, visit)
@@ -458,13 +479,15 @@ if (mode === '--probe') {
   if (new Set(records.map((entry) => entry.id)).size !== records.length) {
     throw new Error('Generated duplicate function IDs')
   }
-  if (mode === '--check') {
+  if (mode === '--check' || mode === '--locations') {
     const text = existsSync(catalogFile) ? readFileSync(catalogFile, 'utf8') : ''
     const matches = existsSync(catalogFile) && isDeepStrictEqual(previous, records) &&
       hasSeparatedEntries(text, records.length)
     if (!matches) {
       console.error(`Function catalog is stale or lacks a blank line between entries (${added} new definitions). Refresh with --write and review the diff.`)
       process.exitCode = 1
+    } else if (mode === '--locations') {
+      console.log(JSON.stringify({ version: 1, functions: locations }, null, 2))
     } else {
       console.log(`Function catalog matches ${records.length} definitions in ${files.length} owned files.`)
     }
