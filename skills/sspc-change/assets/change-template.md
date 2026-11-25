@@ -17,11 +17,11 @@ workflow: sspc-change
 ## Behavioral baseline
 
 - Product / app(s): <explicit scope and owning app roots>
-- Idea: <verified private planning owner>
+- Idea: <verified private planning owner, if applicable; omit private paths from public records>
 - Current behavior: <relevant .feature paths and named Features, Rules and Scenarios; existing tags/IDs where available>
 - Evidence / gaps: <reviewed baseline revision/date where available, supplied observations/results if relevant, missing or legacy records, and any uncertainty>
 
-Paths below are relative to the named app unless qualified. Distinguish accepted behavior from desired behavior. Missing documentation does not establish that behavior is absent. Label new names/paths as proposed.
+Paths below are relative to the named app unless qualified. Distinguish accepted behavior from intended direction (such as a PRD) and the behavior proposed here. Missing documentation does not establish that behavior is absent. Label new names/paths as proposed.
 
 ## Proposed behavioral changes
 
@@ -61,7 +61,7 @@ Keep these observable and outcome-oriented. Function/file edits, migrations, ste
 Not approved. <Record explicit human approval or requested revisions only when supplied. Unresolved decisions remain visible.>
 
 <!--
-Save new drafts at <Idea>/proposals/sspc/<YYYY-MM-DD-short-slug>/change.md.
-This pilot is not an SDD schema; do not put it in historical changes/ stores.
+Resolve one canonical home using the skill: authorized destination, app convention, or verified private Idea fallback.
+This pilot is not an SDD schema; do not put it in inactive SDD Change stores.
 Leave existing specs, tests, implementation and catalogs unchanged.
 -->

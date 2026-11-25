@@ -9,11 +9,11 @@ Help a developer, product manager, or composed caller describe what user-facing 
 
 ## Inputs and scope
 
-Accept the requested outcome, target product/app(s), owning Idea or planning destination, relevant behavioral records, and any constraints or existing Change. Reuse sufficient caller-provided context; do not require a technical plan or a ceremonial interview.
+Accept the requested outcome, target product/app(s), an owning Idea if applicable, relevant behavioral records, and any constraints, requested destination, or existing Change. Reuse sufficient caller-provided context; do not require a technical plan or a ceremonial interview.
 
-Read applicable workspace, Idea, and repository guidance. Resolve the actual app and Idea ownership from explicit input or verified mappings/front-door notes, not matching names. Ask for essential missing scope; when composed, return the missing choice to the caller. If discussion-only, keep the result in chat; an unresolved destination need not block behavioral discussion.
+Read applicable workspace, Idea (if any), and repository guidance. Resolve the actual app and any Idea ownership from explicit input or verified mappings/front-door notes, not matching names. An app with a repository-owned Change convention does not need an Idea just to save a Change. Ask for essential missing scope; when composed, return the missing choice to the caller. If discussion-only, keep the result in chat; an unresolved destination need not block behavioral discussion.
 
-Before saving, inspect the owning Git roots, branches and relevant status/diffs. Check existing Idea-local proposals and historical Changes for overlap; do not resume, overwrite or migrate one merely because it looks related. Revise an existing proposal only when selected by the user/caller, preserving unrelated content and prior decisions. Do not scaffold Ideas or change workspace mappings automatically.
+Before saving, inspect the owning Git roots, branches and relevant status/diffs. Check the selected owner's existing Changes and relevant historical records for overlap; do not resume, overwrite or migrate one merely because it looks related. Revise an existing proposal only when selected by the user/caller, preserving unrelated content and prior decisions. Do not scaffold Ideas or change workspace mappings automatically.
 
 ## Understand the outcome
 
@@ -51,13 +51,13 @@ Do not prescribe functions, modules, migrations, step-definition implementations
 
 ## Record and return one draft
 
-Use [assets/change-template.md](assets/change-template.md):
+Use [assets/change-template.md](assets/change-template.md). Resolve **one canonical home** for the Change:
 
-```text
-<verified Idea directory>/proposals/sspc/<YYYY-MM-DD-short-slug>/change.md
-```
+1. Use an explicitly authorized destination for this Change, within applicable privacy and ownership rules.
+2. Otherwise follow the app's declared Change convention (look in its `AGENTS.md` and the owning guide it links). A Change may live in the app repository, its Idea, or another named planning location. Do not invent a repo path when none is declared.
+3. If no location is declared and a private Idea is verified, fall back to `<Idea>/proposals/sspc/<YYYY-MM-DD-short-slug>/change.md`. If no safe owner is known, or multiple apps disagree on the home, ask before saving. Discussion can continue in chat.
 
-A planning invocation permits this draft within the resolved scope, not implementation. Check destination collisions and use the owning guarded note-writing interface. Honor discussion-only/no-write requests. Keep private product intent out of public application repositories. Retain `workflow: sspc-change`; it distinguishes this pilot from SDD but is not an SDD schema or CLI validation contract. Never put this format in historical `changes/` or `changes/closed/` stores.
+Keep one authoritative draft; link to it rather than keeping editable copies. Approval does not automatically move it. A planning invocation permits saving within the resolved scope, not implementation. Check collisions and use the owner's normal guarded write process. Honor discussion-only/no-write requests. Save only public-safe material in public repositories; moving or copying private planning there requires explicit approval for the material being transferred. Retain `workflow: sspc-change` as a pilot marker, not an SDD schema or CLI validation contract. Do not use inactive SDD Change stores.
 
 Leave current `.feature` files, other accepted behavioral records, tests, code, contracts, catalogs and databases unchanged. No new companion implementation plan, task ledger, CLI generator or lifecycle machinery is required. Do not migrate old proposal formats automatically.
 
@@ -76,5 +76,6 @@ Review these cases without creating live product proposals:
 - Missing/legacy baseline: name the gap or legacy evidence; do not invent absence, migrate records or require catalog checks.
 - Composed caller: use supplied context and approval; return unresolved decisions to the caller.
 - Selected legacy proposal: preserve its history; revise only authorized content, without bulk migration.
+- Destination: follow declared repo ownership without requiring an Idea; use the private Idea fallback when undeclared; ask for conflicting multi-app destinations or before transferring private material. Approval alone must not move the draft.
 
 Check the template link and source/workspace-copy parity. Static review is not proof of live agent judgment; refine the pilot through actual authorized use.

@@ -43,7 +43,7 @@ This is a starting hypothesis, not an exclusive list of permitted edits. Cite fu
 - <Anything the implementer needs to know before choosing their own execution method.>
 
 <!--
-Default home: implementation-brief.md beside the selected private Change.
+Default home: implementation-brief.md beside the selected canonical Change, subject to the app's convention and privacy boundaries.
 No mandatory phases, task checkboxes, edit sequence, agent/session arrangement or commit schedule.
 The implementer may choose a detailed plan, but this document does not require one.
 -->

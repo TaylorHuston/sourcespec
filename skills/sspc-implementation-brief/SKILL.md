@@ -13,7 +13,7 @@ Accept a selected Change, its approval state, explicit app/repository scope, rel
 
 Normally work from an approved behavioral Change. A requested preliminary assessment can use a draft, but label the brief provisional and name unsettled behavioral decisions. Never infer approval from a proposal's existence. If no behavioral Change is available, discuss the technical question or return a handoff to [sspc-change](../sspc-change/SKILL.md), rather than inventing product intent.
 
-Default output: `implementation-brief.md` alongside the selected `change.md` under the private Idea's `proposals/sspc/<date-slug>/`. Follow an explicitly approved owning layout when different; do not move existing artifacts. A request for the brief permits saving that artifact within resolved scope, not application mutation. Discussion-only requests stay in chat. Check collisions and reread before revising an existing brief; preserve unrelated material. Use the owning guarded note-writing interface and keep private planning out of public repositories.
+Default output: `implementation-brief.md` alongside the selected canonical Change, whether it lives in an Idea or a repository. Follow the app's declared brief convention or an explicitly approved destination when different. If the default home cannot safely hold the brief, ask for a private destination before saving. Do not move existing artifacts. A request for the brief permits saving that artifact within resolved scope, not application mutation. Discussion-only requests stay in chat. Check collisions and reread before revising an existing brief; preserve unrelated material. Use the owning guarded note-writing interface and keep private planning out of public repositories.
 
 ## Investigate just enough
 
