@@ -95,6 +95,12 @@ tests:
     kind: integration
     location: test/identity.test.ts
 
+  - id: test:test/init.test.mjs#sourcespec-init-installs-bundled-skills-and-.sourcespec-README-idempotently-without-app-local-schemas
+    name: sourcespec init installs bundled skills and .sourcespec README idempotently without app-local schemas
+    description: Exercises sourcespec init idempotency, conflict refusal, --force, custom --skills-dir, and symlink rejection.
+    kind: integration
+    location: test/init.test.mjs
+
   - id: test:test/install.test.mjs#home-installed-package-works-outside-the-checkout-unknown-and-symlinked-homes-are-refused
     name: home-installed package works outside the checkout; unknown and symlinked homes are refused
     description: Installs into a disposable home, exercises the packaged CLI, and rejects unsafe installation targets.

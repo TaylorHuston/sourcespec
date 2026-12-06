@@ -1,5 +1,19 @@
 # Readable lexical IDs; range suffixes may change. Review links before any refresh.
 functions:
+  - id: fn:scripts/copy-schemas.mjs#copyTree
+    name: copyTree
+    location: scripts/copy-schemas.mjs
+    sourceScope: tooling
+    parameters:
+      - name: sourceDir
+        type: any
+        required: true
+      - name: targetDir
+        type: any
+        required: true
+    return:
+      type: void
+
   - id: fn:scripts/install-local.mjs#schemas-variable.data-models-functions-operations-requirements-tests-.map
     name: null
     location: scripts/install-local.mjs
@@ -1279,6 +1293,109 @@ functions:
     parameters:
       - name: entry
         type: FunctionRecord
+        required: true
+    return:
+      type: string
+
+  - id: fn:src/init.ts#statIfExists
+    name: statIfExists
+    location: src/init.ts
+    sourceScope: application
+    parameters:
+      - name: path
+        type: string
+        required: true
+    return:
+      type: undefined | Stats
+
+  - id: fn:src/init.ts#assertNoSymlinkSegments
+    name: assertNoSymlinkSegments
+    location: src/init.ts
+    sourceScope: application
+    parameters:
+      - name: baseDir
+        type: string
+        required: true
+      - name: targetDir
+        type: string
+        required: true
+    return:
+      type: void
+
+  - id: fn:src/init.ts#collectSkillFiles
+    name: collectSkillFiles
+    location: src/init.ts
+    sourceScope: application
+    parameters:
+      - name: sourceDir
+        type: string
+        required: true
+      - name: targetDir
+        type: string
+        required: true
+      - name: writes
+        type: PlannedWrite[]
+        required: true
+    return:
+      type: void
+
+  - id: fn:src/init.ts#collectSkillFiles.readdirSync-sourceDir-withFileTypes-true-.sort
+    name: null
+    location: src/init.ts
+    sourceScope: application
+    context: "collectSkillFiles > readdirSync(sourceDir, { withFileTypes: true }).sort"
+    parameters:
+      - name: a
+        type: import("node:fs").Dirent<string>
+        required: true
+      - name: b
+        type: import("node:fs").Dirent<string>
+        required: true
+    return:
+      type: number
+
+  - id: fn:src/init.ts#parseInitArgs
+    name: parseInitArgs
+    location: src/init.ts
+    sourceScope: application
+    parameters:
+      - name: argv
+        type: string[]
+        required: true
+    return:
+      type: object
+
+  - id: fn:src/init.ts#runInit
+    name: runInit
+    location: src/init.ts
+    sourceScope: application
+    parameters:
+      - name: argv
+        type: string[]
+        required: false
+    return:
+      type: void
+
+  - id: fn:src/init.ts#runInit.skillNames-variable.readdirSync-bundledSkillsDir-withFileTypes-true-.filter
+    name: null
+    location: src/init.ts
+    sourceScope: application
+    context: "runInit > skillNames variable > readdirSync(bundledSkillsDir, { withFileTypes: true }).filter"
+    parameters:
+      - name: entry
+        type: import("node:fs").Dirent<string>
+        required: true
+    return:
+      type: boolean
+
+  - id: fn:src/init.ts#runInit.skillNames-variable.readdirSync-bundledSkillsDir-withFileTypes-true-.filter-.map
+    name: null
+    location: src/init.ts
+    sourceScope: application
+    context: "runInit > skillNames variable > readdirSync(bundledSkillsDir, { withFileTypes: true }).filter().map"
+    parameters:
+      - name: entry
+        type: import("node:fs").Dirent<string>
         required: true
     return:
       type: string
@@ -2863,6 +2980,34 @@ functions:
         required: true
     return:
       type: boolean
+
+  - id: fn:test/init.test.mjs#run-variable
+    name: null
+    location: test/init.test.mjs
+    sourceScope: test
+    context: run variable
+    parameters:
+      - name: args
+        type: any
+        required: true
+      - name: cwd
+        type: any
+        required: true
+      - name: home
+        type: any
+        required: true
+    return:
+      type: SpawnSyncReturns
+
+  - id: fn:test/init.test.mjs#test-sourcespec-init-installs-bundled-skills-and-.sourcespec-README-idempotently-without-app-local-schemas
+    name: null
+    location: test/init.test.mjs
+    sourceScope: test
+    context: test(sourcespec init installs bundled skills and .sourcespec README idempotently without app-local
+      schemas)
+    parameters: []
+    return:
+      type: void
 
   - id: fn:test/install.test.mjs#run-variable
     name: null

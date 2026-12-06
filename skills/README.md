@@ -16,7 +16,7 @@ All three distinguish discussion/review from authorized writes, support composed
 
 This pilot leaves current specs, tests, code and catalogs untouched. It does not prescribe implementation or require catalog checks/test runs. Approval accepts the behavioral proposal, not execution authorization. There is no dedicated Change CLI command or validator; `workflow: sspc-change` is a pilot marker, not an SDD schema or lifecycle.
 
-Install the skill directory **with its `assets/` directory** when copying it into an agent's skills directory; the CLI installer does not install skills. Keep workspace copies synchronized with this source. Do not copy populated private Change notes into this public repository.
+Install the skill directory **with its `assets/` directory** when copying it into an agent's skills directory, or run `~/.sourcespec/bin/sourcespec init` inside the target repository to install all bundled SourceSpec skills into `.agents/skills/` (configurable via `--skills-dir`). Keep workspace copies synchronized with this source. Do not copy populated private Change notes into this public repository.
 
 ## Implementation Brief and ADR support
 
