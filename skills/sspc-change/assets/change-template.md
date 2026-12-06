@@ -1,5 +1,6 @@
 ---
 workflow: sspc-change
+status: draft
 ---
 # Change: <short title>
 

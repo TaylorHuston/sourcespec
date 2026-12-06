@@ -26,12 +26,14 @@ test('sourcespec init installs bundled skills and .sourcespec README idempotentl
     // Default cwd initialization
     const first = run(['init'], app, home)
     assert.equal(first.status, 0, first.stderr)
-    assert.match(first.stdout, /10 skills in \.agents\/skills/)
+    assert.match(first.stdout, /11 skills in \.agents\/skills/)
     assert.equal(first.stderr, '')
     assert.ok(existsSync(join(app, '.sourcespec/README.md')))
     assert.ok(existsSync(join(app, '.agents/skills/sspc-behaviors/SKILL.md')))
     assert.ok(existsSync(join(app, '.agents/skills/sspc-change/SKILL.md')))
     assert.ok(existsSync(join(app, '.agents/skills/sspc-change/assets/change-template.md')))
+    assert.match(readFileSync(join(app, '.agents/skills/sspc-change/assets/change-template.md'), 'utf8'), /^status: draft$/m)
+    assert.ok(existsSync(join(app, '.agents/skills/sspc-close-change/SKILL.md')))
     assert.ok(existsSync(join(app, '.agents/skills/sspc-functions-catalog/SKILL.md')))
     assert.equal(existsSync(join(app, '.sourcespec/schema')), false, 'init must never copy schemas into an app')
 

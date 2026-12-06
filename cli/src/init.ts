@@ -18,7 +18,7 @@ This repository uses SourceSpec for current-state catalogs, behavioral specifica
 - Current-state behavioral specs: \`features/*.feature\` (or \`.sourcespec/requirements/*.yaml\`)
 - Generated catalogs: \`.sourcespec/catalogs/\` (\`functions-catalog.yaml\`, \`tests-catalog.yaml\`, \`data-model-catalog.yaml\`)
 - Authored data-model maps: \`.sourcespec/data-models/\`
-- Behavioral Change proposals: \`docs/changes/<YYYY-MM-DD-short-slug>/change.md\` (with optional sibling \`implementation-brief.md\`)
+- Behavioral Change proposals: \`docs/changes/<YYYY-MM-DD-short-slug>/change.md\` (with optional sibling \`implementation-brief.md\`; archived to \`docs/changes/archive/<YYYY-MM-DD-short-slug>/\` when closed)
 - Architecture Decision Records: \`docs/adrs/<date-slug>.md\`
 
 ## CLI commands
