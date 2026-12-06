@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -74,13 +74,78 @@ function collectSkillFiles(sourceDir: string, targetDir: string, writes: Planned
   }
 }
 
-function parseInitArgs(argv: string[]) {
+function collectStaleSkillFiles(skillDir: string, expectedTargets: Set<string>, stale: string[]) {
+  const dirStat = statIfExists(skillDir)
+  if (!dirStat) return
+  if (!dirStat.isDirectory() || dirStat.isSymbolicLink()) {
+    throw new Error(`Refusing to update through a non-directory or symlink: ${skillDir}`)
+  }
+  for (const entry of readdirSync(skillDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    const target = join(skillDir, entry.name)
+    const entryStat = statIfExists(target)
+    if (!entryStat || entryStat.isSymbolicLink()) {
+      throw new Error(`Refusing to update through a symlink: ${target}`)
+    }
+    if (entryStat.isDirectory()) {
+      collectStaleSkillFiles(target, expectedTargets, stale)
+    } else if (entryStat.isFile()) {
+      if (!expectedTargets.has(target)) stale.push(target)
+    } else {
+      throw new Error(`Refusing to inspect non-file entry: ${target}`)
+    }
+  }
+}
+
+function pruneEmptyDirs(directory: string, stopAt: string) {
+  let current = directory
+  while (current !== stopAt && current.startsWith(stopAt)) {
+    if (readdirSync(current).length > 0) break
+    rmdirSync(current)
+    current = dirname(current)
+  }
+}
+
+function loadBundledSkills() {
+  const cliRoot = dirname(dirname(fileURLToPath(import.meta.url)))
+  const bundledSkillsDir = join(cliRoot, 'assets/skills')
+  const bundledStat = statIfExists(bundledSkillsDir)
+  if (!bundledStat?.isDirectory()) {
+    throw new Error(`Bundled skills not found at ${bundledSkillsDir}. Rebuild or reinstall @sourcespec/cli.`)
+  }
+  const skillNames = readdirSync(bundledSkillsDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name.startsWith('sspc-'))
+    .map((entry) => entry.name)
+    .sort()
+  if (skillNames.length === 0) {
+    throw new Error(`No SourceSpec skills found in ${bundledSkillsDir}.`)
+  }
+  return { bundledSkillsDir, skillNames }
+}
+
+function formatSkillsLabel(appRoot: string, skillsTargetRoot: string) {
+  const displaySkillsDir = relative(appRoot, skillsTargetRoot)
+  return displaySkillsDir && !displaySkillsDir.startsWith('..') && !isAbsolute(displaySkillsDir)
+    ? displaySkillsDir
+    : skillsTargetRoot
+}
+
+function warnIfSchemasMissing() {
+  const installedSchema = join(homedir(), '.sourcespec/schema/functions.yaml')
+  if (!existsSync(installedSchema)) {
+    console.warn(
+      `Note: shared schemas were not found at ${dirname(installedSchema)}. ` +
+      `Run install-local.mjs from the SourceSpec checkout before running catalog checks.`,
+    )
+  }
+}
+
+function parseInitArgs(argv: string[], command: 'init' | 'update' = 'init') {
   let appArg: string | undefined
   let skillsDirArg: string | undefined
   let force = false
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
-    if (arg === '--force') {
+    if (arg === '--force' && command === 'init') {
       if (force) throw new Error('Duplicate --force flag')
       force = true
     } else if (arg === '--app') {
@@ -98,34 +163,21 @@ function parseInitArgs(argv: string[]) {
       skillsDirArg = value
       index += 1
     } else {
-      throw new Error(`Unknown option for init: ${arg}`)
+      throw new Error(`Unknown option for ${command}: ${arg}`)
     }
   }
   return { appArg, skillsDirArg, force }
 }
 
 export function runInit(argv = process.argv.slice(2)) {
-  const { appArg, skillsDirArg, force } = parseInitArgs(argv)
+  const { appArg, skillsDirArg, force } = parseInitArgs(argv, 'init')
   const appRoot = resolve(appArg ?? process.cwd())
   const appStat = statIfExists(appRoot)
   if (!appStat || !appStat.isDirectory() || appStat.isSymbolicLink()) {
     throw new Error(`App root must be an existing non-symlink directory: ${appRoot}`)
   }
 
-  const cliRoot = dirname(dirname(fileURLToPath(import.meta.url)))
-  const bundledSkillsDir = join(cliRoot, 'assets/skills')
-  const bundledStat = statIfExists(bundledSkillsDir)
-  if (!bundledStat?.isDirectory()) {
-    throw new Error(`Bundled skills not found at ${bundledSkillsDir}. Rebuild or reinstall @sourcespec/cli.`)
-  }
-  const skillNames = readdirSync(bundledSkillsDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name.startsWith('sspc-'))
-    .map((entry) => entry.name)
-    .sort()
-  if (skillNames.length === 0) {
-    throw new Error(`No SourceSpec skills found in ${bundledSkillsDir}.`)
-  }
-
+  const { bundledSkillsDir, skillNames } = loadBundledSkills()
   const skillsTargetRoot = skillsDirArg
     ? (isAbsolute(skillsDirArg) ? resolve(skillsDirArg) : resolve(appRoot, skillsDirArg))
     : join(appRoot, '.agents/skills')
@@ -182,22 +234,91 @@ export function runInit(argv = process.argv.slice(2)) {
     else updated += 1
   }
 
-  const displaySkillsDir = relative(appRoot, skillsTargetRoot)
-  const skillsLabel = displaySkillsDir && !displaySkillsDir.startsWith('..') && !isAbsolute(displaySkillsDir)
-    ? displaySkillsDir
-    : skillsTargetRoot
+  const skillsLabel = formatSkillsLabel(appRoot, skillsTargetRoot)
   console.log(
     `Initialized SourceSpec in ${appRoot}: ${skillNames.length} skills in ${skillsLabel} ` +
     `(${created} created, ${updated} updated, ${unchanged} unchanged).`,
   )
-
-  const installedSchema = join(homedir(), '.sourcespec/schema/functions.yaml')
-  if (!existsSync(installedSchema)) {
-    console.warn(
-      `Note: shared schemas were not found at ${dirname(installedSchema)}. ` +
-      `Run install-local.mjs from the SourceSpec checkout before running catalog checks.`,
-    )
-  }
+  warnIfSchemasMissing()
 }
 
-runInit()
+export function runUpdate(argv = process.argv.slice(2)) {
+  const { appArg, skillsDirArg } = parseInitArgs(argv, 'update')
+  const appRoot = resolve(appArg ?? process.cwd())
+  const appStat = statIfExists(appRoot)
+  if (!appStat || !appStat.isDirectory() || appStat.isSymbolicLink()) {
+    throw new Error(`App root must be an existing non-symlink directory: ${appRoot}`)
+  }
+
+  const { bundledSkillsDir, skillNames } = loadBundledSkills()
+  const skillsTargetRoot = skillsDirArg
+    ? (isAbsolute(skillsDirArg) ? resolve(skillsDirArg) : resolve(appRoot, skillsDirArg))
+    : join(appRoot, '.agents/skills')
+  const sourcespecDir = join(appRoot, '.sourcespec')
+  const skillsLabel = formatSkillsLabel(appRoot, skillsTargetRoot)
+
+  assertNoSymlinkSegments(appRoot, sourcespecDir)
+  assertNoSymlinkSegments(appRoot, skillsTargetRoot)
+
+  const hasSourcespecDir = Boolean(statIfExists(sourcespecDir)?.isDirectory())
+  const hasAnyInstalledSkill = Boolean(statIfExists(skillsTargetRoot)?.isDirectory()) &&
+    readdirSync(skillsTargetRoot, { withFileTypes: true })
+      .some((entry) => entry.isDirectory() && entry.name.startsWith('sspc-'))
+  if (!hasSourcespecDir && !hasAnyInstalledSkill) {
+    throw new Error(
+      `SourceSpec is not initialized in ${appRoot} (neither .sourcespec nor SourceSpec skills in ${skillsLabel} were found). Run \`sourcespec init\` first.`,
+    )
+  }
+
+  const writes: PlannedWrite[] = []
+  for (const name of skillNames) {
+    collectSkillFiles(join(bundledSkillsDir, name), join(skillsTargetRoot, name), writes)
+  }
+  const expectedTargets = new Set(writes.map((write) => write.target))
+
+  const actions: Array<{ write: PlannedWrite; action: 'create' | 'update' | 'unchanged' }> = []
+  for (const write of writes) {
+    assertNoSymlinkSegments(skillsTargetRoot, dirname(write.target))
+    const entry = statIfExists(write.target)
+    if (!entry) {
+      actions.push({ write, action: 'create' })
+    } else if (!entry.isFile() || entry.isSymbolicLink()) {
+      throw new Error(`Refusing to overwrite non-file or symlink: ${write.target}`)
+    } else if (readFileSync(write.target).equals(write.content)) {
+      actions.push({ write, action: 'unchanged' })
+    } else {
+      actions.push({ write, action: 'update' })
+    }
+  }
+
+  const staleFiles: string[] = []
+  for (const name of skillNames) {
+    collectStaleSkillFiles(join(skillsTargetRoot, name), expectedTargets, staleFiles)
+  }
+
+  mkdirSync(skillsTargetRoot, { recursive: true })
+  let created = 0
+  let updated = 0
+  let unchanged = 0
+  for (const { write, action } of actions) {
+    if (action === 'unchanged') {
+      unchanged += 1
+      continue
+    }
+    mkdirSync(dirname(write.target), { recursive: true })
+    writeFileSync(write.target, write.content)
+    if (action === 'create') created += 1
+    else updated += 1
+  }
+
+  for (const stale of staleFiles) {
+    unlinkSync(stale)
+    pruneEmptyDirs(dirname(stale), skillsTargetRoot)
+  }
+
+  console.log(
+    `Updated SourceSpec skills in ${appRoot}: ${skillNames.length} skills in ${skillsLabel} ` +
+    `(${created} created, ${updated} updated, ${staleFiles.length} removed, ${unchanged} unchanged).`,
+  )
+  warnIfSchemasMissing()
+}

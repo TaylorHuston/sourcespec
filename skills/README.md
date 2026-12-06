@@ -10,13 +10,17 @@
 
 All three distinguish discussion/review from authorized writes, support composed callers and stop before downstream artifact changes. Broader reusable reports remain with the existing vault research-report capability and are linked, not copied or rerouted to Idea research/. No new research pipeline, SDD setup, Idea registration or CLI commands are required. Install full skill directories including assets and keep workspace copies synchronized; an Idea creation scaffold may keep an exact copy of the source-owned Brief template.
 
+## Current-state behavioral baseline
+
+- [`sspc-behaviors`](sspc-behaviors/SKILL.md) guides establishing and maintaining executable current-state Gherkin specifications under `features/*.feature`, bootstrapping the stack's idiomatic BDD runner (such as `@cucumber/cucumber` for Node/TS) when absent, and reconciling approved Changes back into Concern 1 and Concern 2 catalogs. It keeps `.feature` files domain-focused and free of code symbols, file paths, and SQL.
+
 ## Change-planning pilot
 
 [`sspc-change`](sspc-change/SKILL.md) turns a plain-language outcome into one behavioral Change proposal in the app's declared Change home, with a verified private Idea's `proposals/sspc/` as the fallback. Inactive SDD stores are not used. It consults Pillar 1 records, preferably `.feature` Features/User Stories, Rules and Scenarios, and proposes **add / modify / remove / preserve** deltas. The [template](sspc-change/assets/change-template.md) also records why, outcome, baseline, constraints/non-goals, open questions/assumptions and review. Legacy/missing baselines are explicit evidence or gaps, not an automatic migration.
 
 This pilot leaves current specs, tests, code and catalogs untouched. It does not prescribe implementation or require catalog checks/test runs. Approval accepts the behavioral proposal, not execution authorization. There is no dedicated Change CLI command or validator; `workflow: sspc-change` is a pilot marker, not an SDD schema or lifecycle.
 
-Install the skill directory **with its `assets/` directory** when copying it into an agent's skills directory, or run `~/.sourcespec/bin/sourcespec init` inside the target repository to install all bundled SourceSpec skills into `.agents/skills/` (configurable via `--skills-dir`). Keep workspace copies synchronized with this source. Do not copy populated private Change notes into this public repository.
+Install the skill directory **with its `assets/` directory** when copying it into an agent's skills directory, or run `~/.sourcespec/bin/sourcespec init` inside the target repository to install all bundled SourceSpec skills into `.agents/skills/` (configurable via `--skills-dir`), and `~/.sourcespec/bin/sourcespec update` later to refresh them. Keep workspace copies synchronized with this source. Do not copy populated private Change notes into this public repository.
 
 ## Implementation Brief and ADR support
 

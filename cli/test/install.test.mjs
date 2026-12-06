@@ -33,6 +33,9 @@ test('home-installed package works outside the checkout; unknown and symlinked h
     assert.equal(initialized.status, 0, initialized.stderr)
     assert.match(readFileSync(join(app, '.agents/skills/sspc-change/SKILL.md'), 'utf8'), /name: sspc-change/)
     assert.match(readFileSync(join(app, '.sourcespec/README.md'), 'utf8'), /# SourceSpec/)
+    const updated = run(executable, ['update', '--app', app], home)
+    assert.equal(updated.status, 0, updated.stderr)
+    assert.match(updated.stdout, /0 created, 0 updated, 0 removed/)
     for (const [area, catalogName, id] of [['sspc-functions', 'functions', 'fn:src/main.ts#ready'], ['sspc-tests', 'tests', 'test:src/main.test.ts#ready']]) {
       const written = run(executable, [area, 'write', '--app', app], home)
       assert.equal(written.status, 0, written.stderr)

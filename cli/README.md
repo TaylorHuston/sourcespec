@@ -9,6 +9,7 @@ pnpm --dir cli install --frozen-lockfile
 pnpm --dir cli test
 node cli/scripts/install-local.mjs
 node cli/dist/sourcespec.js init --app /absolute/path/to/app
+node cli/dist/sourcespec.js update --app /absolute/path/to/app
 node cli/dist/sourcespec.js sspc-functions probe --app /absolute/path/to/app
 node cli/dist/sourcespec.js sspc-functions write --app /absolute/path/to/app
 node cli/dist/sourcespec.js sspc-functions check --app /absolute/path/to/app
@@ -33,7 +34,7 @@ For a monorepo with a shared manifest and TypeScript config, use `sspc-functions
 
 To install or explicitly refresh the local executable, run `node cli/scripts/install-local.mjs` **after** installing CLI dependencies. It builds a package from this checkout and installs it only into `~/.sourcespec/`, refusing to modify an unfamiliar existing directory or executable. It does not change your shell configuration. Run `~/.sourcespec/bin/sourcespec` directly, or add `~/.sourcespec/bin` to `PATH`. The installed CLI reads shared schemas from `~/.sourcespec/schema/` and reads/writes catalogs only in the chosen app. The templates and skills bundled with the package are build artifacts from `../schema/` and `../skills/`, not a separate source of truth.
 
-To initialize a repository with SourceSpec skills and `.sourcespec/README.md` (never copying schemas into the app), run `~/.sourcespec/bin/sourcespec init` inside the repository root, or pass `--app <path>` and optionally `--skills-dir <dir>` (default `.agents/skills`). Re-running `init` is idempotent and fails closed if any managed file was modified locally unless `--force` is supplied.
+To initialize a repository with SourceSpec skills and `.sourcespec/README.md` (never copying schemas into the app), run `~/.sourcespec/bin/sourcespec init` inside the repository root, or pass `--app <path>` and optionally `--skills-dir <dir>` (default `.agents/skills`). Re-running `init` is idempotent and fails closed if any managed file was modified locally unless `--force` is supplied. To refresh SourceSpec skills later after reinstalling the CLI, run `~/.sourcespec/bin/sourcespec update` (accepts `--app <path>` and `--skills-dir <dir>`); it updates bundled `sspc-*` skills and prunes removed files inside them while preserving `.sourcespec/README.md` and any non-SourceSpec skills.
 
 The CLI owns its current-state behavior separately from the Todo example. [Catalog refresh](features/catalog-refresh.feature) is specified in executable Gherkin: `pnpm test` runs Cucumber against the built CLI and disposable apps, catalogs and schema home. To run just those scenarios, run `pnpm build` then `pnpm bdd` from `cli/`. The Gherkin scenarios are not JS/TS test-catalog declarations.
 

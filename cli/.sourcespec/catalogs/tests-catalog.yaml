@@ -97,7 +97,15 @@ tests:
 
   - id: test:test/init.test.mjs#sourcespec-init-installs-bundled-skills-and-.sourcespec-README-idempotently-without-app-local-schemas
     name: sourcespec init installs bundled skills and .sourcespec README idempotently without app-local schemas
-    description: Exercises sourcespec init idempotency, conflict refusal, --force, custom --skills-dir, and symlink rejection.
+    description: Exercises sourcespec init idempotency, conflict refusal, --force, custom --skills-dir, and
+      symlink rejection.
+    kind: integration
+    location: test/init.test.mjs
+
+  - id: test:test/init.test.mjs#sourcespec-update-refreshes-bundled-skills-prunes-stale-skill-files-and-preserves-README-and-custom-skills
+    name: sourcespec update refreshes bundled skills, prunes stale skill files, and preserves README and custom
+      skills
+    description: Exercises sourcespec update skill refresh, stale-file pruning, README and custom-skill preservation, and symlink rejection.
     kind: integration
     location: test/init.test.mjs
 

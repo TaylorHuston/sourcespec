@@ -3,17 +3,19 @@
 const [area, action, ...options] = process.argv.slice(2)
 const usage =
   'Usage: sourcespec init [--app <path>] [--skills-dir <dir>] [--force]\n' +
+  '       sourcespec update [--app <path>] [--skills-dir <dir>]\n' +
   '       sourcespec sspc-functions probe|write|check|locations --app <absolute-app-root> [--force for write]\n' +
   '       sourcespec sspc-functions probe|write|check|locations --project <absolute-config-root> --scope <relative-owned-directory|@root> [--force for write]\n' +
   '       sourcespec sspc-tests write|check --app <absolute-app-root> [--force for write]\n' +
   '       sourcespec sspc-data-models probe|write|check --app <absolute-app-root> --sqlite <absolute-schema-db> [--force for write]\n' +
   '       sourcespec sspc-requirements check --app <absolute-app-root>'
 
-if (area === 'init') {
-  const initArgs = process.argv.slice(3)
-  process.argv.splice(2, process.argv.length - 2, ...initArgs)
+if (area === 'init' || area === 'update') {
+  const commandArgs = process.argv.slice(3)
   try {
-    await import('./init.js')
+    const { runInit, runUpdate } = await import('./init.js')
+    if (area === 'init') runInit(commandArgs)
+    else runUpdate(commandArgs)
   } catch (error) {
     console.error(error instanceof Error ? error.message : error)
     process.exitCode = 1

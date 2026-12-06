@@ -1354,6 +1354,107 @@ functions:
     return:
       type: number
 
+  - id: fn:src/init.ts#collectStaleSkillFiles
+    name: collectStaleSkillFiles
+    location: src/init.ts
+    sourceScope: application
+    parameters:
+      - name: skillDir
+        type: string
+        required: true
+      - name: expectedTargets
+        type: Set<string>
+        required: true
+      - name: stale
+        type: string[]
+        required: true
+    return:
+      type: void
+
+  - id: fn:src/init.ts#collectStaleSkillFiles.readdirSync-skillDir-withFileTypes-true-.sort
+    name: null
+    location: src/init.ts
+    sourceScope: application
+    context: "collectStaleSkillFiles > readdirSync(skillDir, { withFileTypes: true }).sort"
+    parameters:
+      - name: a
+        type: import("node:fs").Dirent<string>
+        required: true
+      - name: b
+        type: import("node:fs").Dirent<string>
+        required: true
+    return:
+      type: number
+
+  - id: fn:src/init.ts#pruneEmptyDirs
+    name: pruneEmptyDirs
+    location: src/init.ts
+    sourceScope: application
+    parameters:
+      - name: directory
+        type: string
+        required: true
+      - name: stopAt
+        type: string
+        required: true
+    return:
+      type: void
+
+  - id: fn:src/init.ts#loadBundledSkills
+    name: loadBundledSkills
+    location: src/init.ts
+    sourceScope: application
+    parameters: []
+    return:
+      type: object
+
+  - id: fn:src/init.ts#loadBundledSkills.skillNames-variable.readdirSync-bundledSkillsDir-withFileTypes-true-.filter
+    name: null
+    location: src/init.ts
+    sourceScope: application
+    context: "loadBundledSkills > skillNames variable > readdirSync(bundledSkillsDir, { withFileTypes: true }).filter"
+    parameters:
+      - name: entry
+        type: import("node:fs").Dirent<string>
+        required: true
+    return:
+      type: boolean
+
+  - id: fn:src/init.ts#loadBundledSkills.skillNames-variable.readdirSync-bundledSkillsDir-withFileTypes-true-.filter-.map
+    name: null
+    location: src/init.ts
+    sourceScope: application
+    context: "loadBundledSkills > skillNames variable > readdirSync(bundledSkillsDir, { withFileTypes: true
+      }).filter().map"
+    parameters:
+      - name: entry
+        type: import("node:fs").Dirent<string>
+        required: true
+    return:
+      type: string
+
+  - id: fn:src/init.ts#formatSkillsLabel
+    name: formatSkillsLabel
+    location: src/init.ts
+    sourceScope: application
+    parameters:
+      - name: appRoot
+        type: string
+        required: true
+      - name: skillsTargetRoot
+        type: string
+        required: true
+    return:
+      type: string
+
+  - id: fn:src/init.ts#warnIfSchemasMissing
+    name: warnIfSchemasMissing
+    location: src/init.ts
+    sourceScope: application
+    parameters: []
+    return:
+      type: void
+
   - id: fn:src/init.ts#parseInitArgs
     name: parseInitArgs
     location: src/init.ts
@@ -1362,6 +1463,9 @@ functions:
       - name: argv
         type: string[]
         required: true
+      - name: command
+        type: '"init" | "update"'
+        required: false
     return:
       type: object
 
@@ -1376,11 +1480,22 @@ functions:
     return:
       type: void
 
-  - id: fn:src/init.ts#runInit.skillNames-variable.readdirSync-bundledSkillsDir-withFileTypes-true-.filter
+  - id: fn:src/init.ts#runUpdate
+    name: runUpdate
+    location: src/init.ts
+    sourceScope: application
+    parameters:
+      - name: argv
+        type: string[]
+        required: false
+    return:
+      type: void
+
+  - id: fn:src/init.ts#runUpdate.hasAnyInstalledSkill-variable.readdirSync-skillsTargetRoot-withFileTypes-true-.some
     name: null
     location: src/init.ts
     sourceScope: application
-    context: "runInit > skillNames variable > readdirSync(bundledSkillsDir, { withFileTypes: true }).filter"
+    context: "runUpdate > hasAnyInstalledSkill variable > readdirSync(skillsTargetRoot, { withFileTypes: true }).some"
     parameters:
       - name: entry
         type: import("node:fs").Dirent<string>
@@ -1388,14 +1503,14 @@ functions:
     return:
       type: boolean
 
-  - id: fn:src/init.ts#runInit.skillNames-variable.readdirSync-bundledSkillsDir-withFileTypes-true-.filter-.map
+  - id: fn:src/init.ts#runUpdate.expectedTargets-variable.new-Set.writes.map
     name: null
     location: src/init.ts
     sourceScope: application
-    context: "runInit > skillNames variable > readdirSync(bundledSkillsDir, { withFileTypes: true }).filter().map"
+    context: runUpdate > expectedTargets variable > new Set > writes.map
     parameters:
-      - name: entry
-        type: import("node:fs").Dirent<string>
+      - name: write
+        type: PlannedWrite
         required: true
     return:
       type: string
@@ -3005,6 +3120,16 @@ functions:
     sourceScope: test
     context: test(sourcespec init installs bundled skills and .sourcespec README idempotently without app-local
       schemas)
+    parameters: []
+    return:
+      type: void
+
+  - id: fn:test/init.test.mjs#test-sourcespec-update-refreshes-bundled-skills-prunes-stale-skill-files-and-preserves-README-and-custom-skills
+    name: null
+    location: test/init.test.mjs
+    sourceScope: test
+    context: test(sourcespec update refreshes bundled skills, prunes stale skill files, and preserves README and
+      custom skills)
     parameters: []
     return:
       type: void
