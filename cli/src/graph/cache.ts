@@ -35,12 +35,12 @@ function collectFeatureFiles(root: string, dir = root): string[] {
   return out
 }
 
-export function computeFingerprint(appRoot: string): string {
+export function computeFingerprint(appRoot: string, scopeSubdir?: string): string {
   const hash = createHash('sha256')
-  hash.update('sourcespec-graph-v1\n')
+  hash.update(`sourcespec-graph-v1:${scopeSubdir ?? '*'}\n`)
 
   const tracked = [
-    ...collectSourceFiles(appRoot),
+    ...collectSourceFiles(appRoot, appRoot, scopeSubdir),
     ...collectFeatureFiles(appRoot),
   ]
 
@@ -68,11 +68,13 @@ export function computeFingerprint(appRoot: string): string {
 
 export function loadOrBuildGraph(
   appRootInput: string,
-  options: { noCache?: boolean; writeCache?: boolean } = {},
+  options: { noCache?: boolean; writeCache?: boolean; scope?: string } = {},
 ): { graph: SourceSpecGraph; cacheHit: boolean } {
   const appRoot = realpathSync(appRootInput)
-  const cachePath = join(appRoot, GRAPH_CACHE_REL)
-  const fingerprint = computeFingerprint(appRoot)
+  const scopeSlug = options.scope ? options.scope.replace(/[^A-Za-z0-9_-]+/g, '-') : ''
+  const cacheRel = scopeSlug ? `.sourcespec/cache/graph-${scopeSlug}.json` : GRAPH_CACHE_REL
+  const cachePath = join(appRoot, cacheRel)
+  const fingerprint = computeFingerprint(appRoot, options.scope)
 
   if (!options.noCache && existsSync(cachePath)) {
     try {
@@ -85,7 +87,7 @@ export function loadOrBuildGraph(
     }
   }
 
-  const graph = extractGraph(appRoot, fingerprint)
+  const graph = extractGraph(appRoot, fingerprint, options.scope)
 
   if (options.writeCache ?? !options.noCache) {
     try {

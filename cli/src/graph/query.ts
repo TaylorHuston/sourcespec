@@ -197,7 +197,7 @@ function collectDownstream(
           else writes.push({ ...touch, ownerId: targetTable.id, ownerLabel: targetTable.name })
         }
       } else if (
-        (edge.kind === 'calls' || edge.kind === 'handles' || edge.kind === 'middleware' || edge.kind === 'tests') &&
+        (edge.kind === 'calls' || edge.kind === 'handles' || edge.kind === 'tests') &&
         cur.depth < maxDepth
       ) {
         const target = graph.nodes[edge.to]
@@ -216,6 +216,27 @@ function collectDownstream(
   }
 
   return { functions, reads, writes }
+}
+
+function appendCappedTestLines(
+  lines: string[],
+  items: { file: string; lineText: string }[],
+  cap = 15,
+) {
+  if (items.length <= cap) {
+    for (const item of items) lines.push(item.lineText)
+    return
+  }
+  for (const item of items.slice(0, 10)) lines.push(item.lineText)
+  const rest = items.slice(10)
+  const byFile = new Map<string, number>()
+  for (const item of rest) byFile.set(item.file, (byFile.get(item.file) ?? 0) + 1)
+  const summary = [...byFile.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 8)
+    .map(([f, n]) => `${f} (${n})`)
+    .join(', ')
+  lines.push(`  ... +${rest.length} more across ${byFile.size} files: ${summary}${byFile.size > 8 ? ', ...' : ''}`)
 }
 
 function summarizeTableTouches(touches: TableTouch[]): { table: string; columns: string[]; fullRow: boolean; via: string[] }[] {
@@ -533,16 +554,18 @@ function renderFunction(
     }
   }
 
-  lines.push('', '## Tests reaching this function')
+  lines.push('', `## Tests reaching this function (${directTests.length} direct, ${transitiveTests.length} transitive)`)
   if (!directTests.length && !transitiveTests.length) {
     lines.push('  (no static unit/HTTP tests found reaching this function)')
   } else {
-    for (const t of directTests) {
-      lines.push(`  - [direct, ${t.provenance}] ${labelOf(t.node)}`)
-    }
-    for (const t of transitiveTests) {
-      lines.push(`  - [transitive ${t.depth} hops, ${t.provenance}] ${labelOf(t.node)}`)
-    }
+    const formatted = [
+      ...directTests.map((t) => ({ file: t.node.file, lineText: `  - [direct, ${t.provenance}] ${labelOf(t.node)}` })),
+      ...transitiveTests.map((t) => ({
+        file: t.node.file,
+        lineText: `  - [transitive ${t.depth} hops, ${t.provenance}] ${labelOf(t.node)}`,
+      })),
+    ]
+    appendCappedTestLines(lines, formatted)
   }
 
   lines.push('', '## Behaviors (Gherkin scenarios)')
@@ -733,9 +756,13 @@ function renderTableOrColumn(
     for (const [id, prov] of [...behaviors.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
       lines.push(`  - [behavior, ${[...prov].join(', ')}] ${labelOf(graph.nodes[id])}`)
     }
-    for (const [id, prov] of [...tests.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-      lines.push(`  - [test, ${[...prov].join(', ')}] ${labelOf(graph.nodes[id])}`)
-    }
+    const testLines = [...tests.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([id, prov]) => {
+        const n = graph.nodes[id] as TestNode
+        return { file: n.file, lineText: `  - [test, ${[...prov].join(', ')}] ${labelOf(n)}` }
+      })
+    appendCappedTestLines(lines, testLines)
   }
 
   void out
@@ -841,9 +868,10 @@ function renderEndpoint(
   lines.push('', `## Verifying tests (${directTests.length})`)
   if (!directTests.length) lines.push('  (none statically linked)')
   else {
-    for (const t of directTests) {
-      lines.push(`  - [${t.provenance}] ${labelOf(t.node)}`)
-    }
+    appendCappedTestLines(
+      lines,
+      directTests.map((t) => ({ file: (t.node as TestNode).file, lineText: `  - [${t.provenance}] ${labelOf(t.node)}` })),
+    )
   }
 
   lines.push('', `## Behaviors exercising this endpoint (${allBehaviors.size})`)

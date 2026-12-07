@@ -65,6 +65,45 @@ const PRISMA_FULL_ROW_READ_OPS = new Set([
   'findMany',
 ])
 
+const SEQUELIZE_READ_OPS = new Set([
+  'findByPk',
+  'findOne',
+  'findAll',
+  'findAndCountAll',
+  'count',
+  'max',
+  'min',
+  'sum',
+  'findByIds',
+])
+
+const SEQUELIZE_WRITE_OPS = new Set([
+  'create',
+  'bulkCreate',
+  'update',
+  'upsert',
+  'destroy',
+  'restore',
+  'increment',
+  'decrement',
+  'createWithCtx',
+  'updateWithCtx',
+  'destroyWithCtx',
+  'save',
+  'saveWithCtx',
+  'archiveWithCtx',
+  'unpublishWithCtx',
+  'deleteWithCtx',
+  'restoreWithCtx',
+])
+
+const SEQUELIZE_FULL_ROW_READ_OPS = new Set([
+  'findByPk',
+  'findOne',
+  'findAll',
+  'findAndCountAll',
+])
+
 const PRISMA_META_KEYS = new Set([
   'AND',
   'OR',
@@ -97,11 +136,12 @@ const PRISMA_META_KEYS = new Set([
   'decrement',
 ])
 
-export function collectSourceFiles(root: string, dir = root): string[] {
-  if (!existsSync(dir)) return []
+export function collectSourceFiles(root: string, dir = root, scopeSubdir?: string): string[] {
+  const startDir = scopeSubdir && dir === root ? join(root, scopeSubdir) : dir
+  if (!existsSync(startDir)) return []
   const out: string[] = []
-  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-    const full = join(dir, entry.name)
+  for (const entry of readdirSync(startDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    const full = join(startDir, entry.name)
     if (entry.isDirectory()) {
       if (!IGNORED_DIRS.has(entry.name)) out.push(...collectSourceFiles(root, full))
     } else if (entry.isFile() && /\.[cm]?[jt]sx?$/.test(entry.name) && !/\.d\.[cm]?ts$/.test(entry.name)) {
@@ -371,10 +411,92 @@ function extractPrismaColumnsFromObject(
   visitObject(obj, table, outCols, 'read')
 }
 
-export function extractGraph(appRootInput: string, fingerprint: string): SourceSpecGraph {
+function decoratorName(ts: typeof skillTs, dec: TS.Decorator): string | null {
+  const expr = dec.expression
+  if (ts.isIdentifier(expr)) return expr.text
+  if (ts.isCallExpression(expr) && ts.isIdentifier(expr.expression)) return expr.expression.text
+  return null
+}
+
+function extractSequelizeModel(
+  ts: typeof skillTs,
+  cls: TS.ClassDeclaration,
+  sf: TS.SourceFile,
+  relFile: string,
+): TableNode | null {
+  if (!cls.name || !ts.canHaveDecorators(cls)) return null
+  const decs = ts.getDecorators(cls)
+  if (!decs?.some((d) => decoratorName(ts, d) === 'Table')) return null
+
+  const columns: TableNode['columns'] = []
+  const foreignKeys: TableNode['foreignKeys'] = []
+
+  for (const member of cls.members) {
+    if (!ts.isPropertyDeclaration(member) || !ts.isIdentifier(member.name) || !ts.canHaveDecorators(member)) continue
+    const mDecs = ts.getDecorators(member) ?? []
+    const colDec = mDecs.find((d) => decoratorName(ts, d) === 'Column')
+    const fkDec = mDecs.find((d) => decoratorName(ts, d) === 'ForeignKey')
+    const isPk = mDecs.some((d) => decoratorName(ts, d) === 'PrimaryKey')
+
+    if (colDec || fkDec) {
+      const colName = member.name.text
+      const typeText = member.type ? member.type.getText(sf) : 'unknown'
+      const optional = Boolean(member.questionToken) || /\bnull\b/.test(typeText)
+      columns.push({
+        name: colName,
+        type: typeText.replace(/\s*\|\s*null/g, '').trim(),
+        optional,
+        isId: isPk || colName === 'id',
+        isList: typeText.includes('[]'),
+      })
+    }
+
+    if (fkDec && ts.isCallExpression(fkDec.expression) && fkDec.expression.arguments.length >= 1) {
+      const arg = fkDec.expression.arguments[0]
+      let targetTable: string | null = null
+      if (ts.isArrowFunction(arg) && ts.isIdentifier(arg.body)) {
+        targetTable = arg.body.text
+      } else if (ts.isIdentifier(arg)) {
+        targetTable = arg.text
+      }
+      if (targetTable) {
+        foreignKeys.push({
+          columns: [member.name.text],
+          toTable: targetTable,
+          toColumns: ['id'],
+        })
+      }
+    }
+  }
+
+  return {
+    id: `table:${cls.name.text}`,
+    kind: 'table',
+    name: cls.name.text,
+    file: relFile,
+    line: lineOf(ts, sf, cls.getStart(sf)),
+    columns,
+    foreignKeys,
+  }
+}
+
+function unwrapSequelizeModelRoot(ts: typeof skillTs, expr: TS.Expression): TS.Expression {
+  // Unwrap Document.unscoped().findOne(...) or Document.scope('withDrafts').findAll(...)
+  let cur = expr
+  while (
+    ts.isCallExpression(cur) &&
+    ts.isPropertyAccessExpression(cur.expression) &&
+    (cur.expression.name.text === 'unscoped' || cur.expression.name.text === 'scope')
+  ) {
+    cur = cur.expression.expression
+  }
+  return cur
+}
+
+export function extractGraph(appRootInput: string, fingerprint: string, scopeSubdir?: string): SourceSpecGraph {
   const appRoot = realpathSync(appRootInput)
   const ts = loadTypescript(appRoot)
-  const files = collectSourceFiles(appRoot)
+  const files = collectSourceFiles(appRoot, appRoot, scopeSubdir)
 
   // Parse tsconfig.json if available, fixing relative typeRoots against appRoot.
   let compilerOptions: TS.CompilerOptions = {
@@ -492,6 +614,16 @@ export function extractGraph(appRootInput: string, fingerprint: string): SourceS
     let enclosingFnDecl: TS.Node | undefined
 
     const visitPass1 = (node: TS.Node) => {
+      // Sequelize @Table class models
+      if (ts.isClassDeclaration(node) && scope !== 'test') {
+        const seqTable = extractSequelizeModel(ts, node, sf, relFile)
+        if (seqTable && !nodes[seqTable.id]) {
+          nodes[seqTable.id] = seqTable
+          tableByName.set(seqTable.name, seqTable)
+          tableByLower.set(seqTable.name.toLowerCase(), seqTable)
+        }
+      }
+
       // Named FunctionDeclaration
       if (ts.isFunctionDeclaration(node) && node.name && node.body) {
         const fn = registerFunction(node.name.text, node, node, sf, relFile, scope)
@@ -710,7 +842,7 @@ export function extractGraph(appRootInput: string, fingerprint: string): SourceS
           }
         }
 
-        // Determine mount prefix from receiver variable or enclosing router factory
+        // Determine mount prefix from receiver variable, enclosing router factory, or Koa server/routes/api convention
         let mountPrefix = ''
         const receiverSym = unwrapSymbol(ts, checker, checker.getSymbolAtLocation(node.expression.expression))
         const receiverDecl = receiverSym?.valueDeclaration ?? receiverSym?.declarations?.[0]
@@ -721,6 +853,9 @@ export function extractGraph(appRootInput: string, fingerprint: string): SourceS
           if (fnId && routerFactoryPrefix.has(fnId)) {
             mountPrefix = routerFactoryPrefix.get(fnId)!
           }
+        }
+        if (!mountPrefix && /(?:^|\/)routes\/api\//.test(relFile)) {
+          mountPrefix = '/api'
         }
 
         const createdIds: string[] = []
@@ -902,6 +1037,54 @@ export function extractGraph(appRootInput: string, fingerprint: string): SourceS
                   line,
                   detail: `${modelProp}.${opName} (nested)`,
                   ...(nested.cols.size ? { columns: [...nested.cols].sort() } : {}),
+                })
+              }
+            }
+          }
+        }
+
+        // (a2) Sequelize: Model.findOne / Document.unscoped().findAll / doc.saveWithCtx / Document.update
+        if (owners.length && ts.isPropertyAccessExpression(node.expression)) {
+          const opName = node.expression.name.text
+          const isSeqRead = SEQUELIZE_READ_OPS.has(opName)
+          const isSeqWrite = SEQUELIZE_WRITE_OPS.has(opName)
+          if (isSeqRead || isSeqWrite) {
+            const rootExpr = unwrapSequelizeModelRoot(ts, node.expression.expression)
+            let seqTable: TableNode | undefined
+            // Static model call: Document.findAll(...)
+            if (ts.isIdentifier(rootExpr)) {
+              seqTable = tableByName.get(rootExpr.text)
+            }
+            // Instance model call: document.saveWithCtx(...), collection.update(...)
+            if (!seqTable) {
+              try {
+                const recvType = checker.getTypeAtLocation(rootExpr)
+                const typeName = recvType.symbol?.name ?? recvType.aliasSymbol?.name
+                if (typeName) seqTable = tableByName.get(typeName)
+              } catch {
+                // Ignore type lookup failures
+              }
+            }
+            if (seqTable) {
+              const cols = new Set<string>()
+              const nestedTouches = new Map<string, { kind: 'reads' | 'writes'; cols: Set<string> }>()
+              const hasSelect = { value: false }
+              const firstArg = node.arguments[0]
+              if (firstArg && ts.isObjectLiteralExpression(firstArg)) {
+                extractPrismaColumnsFromObject(ts, firstArg, seqTable, tableByName, cols, nestedTouches, hasSelect)
+              }
+              const fullRow = isSeqRead && SEQUELIZE_FULL_ROW_READ_OPS.has(opName) && !hasSelect.value
+              for (const ownerId of owners) {
+                addEdge({
+                  from: ownerId,
+                  to: seqTable.id,
+                  kind: isSeqWrite ? 'writes' : 'reads',
+                  provenance: 'static',
+                  file: relFile,
+                  line,
+                  detail: `${seqTable.name}.${opName}`,
+                  ...(cols.size ? { columns: [...cols].sort() } : {}),
+                  ...(fullRow ? { fullRow: true } : {}),
                 })
               }
             }
