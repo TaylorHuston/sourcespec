@@ -2,38 +2,58 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmdirSync,
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { loadOrBuildGraph } from './graph/cache.js'
+
+const DELIVERY_SKILLS = [
+  'sspc-change-proposal',
+  'sspc-implementation-brief',
+  'sspc-behaviors',
+  'sspc-change-close',
+  'sspc-adr',
+]
+
+const WORKFLOW_SKILLS = [
+  'sspc-idea-brief',
+  'sspc-prd',
+  'sspc-explore',
+]
+
+const RETIRED_SKILLS = [
+  'sspc-functions-catalog',
+  'sspc-tests-catalog',
+  'sspc-data-model-catalog',
+  'sspc-change',
+  'sspc-close-change',
+]
 
 type PlannedWrite = {
   target: string
   content: Buffer
-  kind: 'skill' | 'readme'
+  kind: 'skill' | 'readme' | 'gitignore'
 }
 
 const readmeContent = `# SourceSpec
 
-This repository uses SourceSpec for current-state catalogs, behavioral specifications, and planned change records.
+This repository uses the SourceSpec CLI for deterministic Behavior ↔ Test ↔ Endpoint ↔ Function ↔ Table impact inspection.
 
-## Locations
-
-- Current-state behavioral specs: \`features/*.feature\` (or \`.sourcespec/requirements/*.yaml\`)
-- Generated catalogs: \`.sourcespec/catalogs/\` (\`functions-catalog.yaml\`, \`tests-catalog.yaml\`, \`data-model-catalog.yaml\`)
-- Authored data-model maps: \`.sourcespec/data-models/\`
-- Behavioral Change proposals: \`docs/changes/<YYYY-MM-DD-short-slug>/change.md\` (with optional sibling \`implementation-brief.md\`; archived to \`docs/changes/archive/<YYYY-MM-DD-short-slug>/\` when closed)
-- Architecture Decision Records: \`docs/adrs/<date-slug>.md\`
+The CLI builds and auto-refreshes a local gitignored graph cache at \`.sourcespec/cache/graph.json\`. No generated YAML catalogs are committed.
 
 ## CLI commands
 
-Shared schemas live in \`~/.sourcespec/schema/\` and are not copied into this repository.
-
 \`\`\`bash
-~/.sourcespec/bin/sourcespec sspc-functions probe --app "$(pwd)"
-~/.sourcespec/bin/sourcespec sspc-functions write --app "$(pwd)"
-~/.sourcespec/bin/sourcespec sspc-functions check --app "$(pwd)"
-~/.sourcespec/bin/sourcespec sspc-tests write --app "$(pwd)"
-~/.sourcespec/bin/sourcespec sspc-tests check --app "$(pwd)"
-~/.sourcespec/bin/sourcespec sspc-data-models probe --app "$(pwd)" --sqlite /path/to/schema.sqlite
-~/.sourcespec/bin/sourcespec sspc-requirements check --app "$(pwd)"
+# List discovered behaviors, endpoints, tables, functions, and tests
+~/.sourcespec/bin/sourcespec list
+
+# Inspect blast radius and traceability for any target
+~/.sourcespec/bin/sourcespec inspect <behavior|endpoint|function|table|table.column>
 \`\`\`
+
+## Optional runtime bridge for browser BDD
+
+When Playwright/Cucumber tests drive the app over HTTP, record observed \`Scenario → Endpoint\` requests to \`.sourcespec/cache/runtime-edges.json\` during \`npm run bdd\` so \`sourcespec inspect\` traces browser scenarios directly into server endpoints, functions, and tables.
+`
+
+const gitignoreContent = `cache/
 `
 
 function statIfExists(path: string) {
@@ -74,251 +94,284 @@ function collectSkillFiles(sourceDir: string, targetDir: string, writes: Planned
   }
 }
 
-function collectStaleSkillFiles(skillDir: string, expectedTargets: Set<string>, stale: string[]) {
-  const dirStat = statIfExists(skillDir)
-  if (!dirStat) return
-  if (!dirStat.isDirectory() || dirStat.isSymbolicLink()) {
-    throw new Error(`Refusing to update through a non-directory or symlink: ${skillDir}`)
+function collectFilesInDir(dir: string): string[] {
+  const st = statIfExists(dir)
+  if (!st || !st.isDirectory() || st.isSymbolicLink()) return []
+  const files: string[] = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) files.push(...collectFilesInDir(full))
+    else if (entry.isFile()) files.push(full)
   }
-  for (const entry of readdirSync(skillDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-    const target = join(skillDir, entry.name)
-    const entryStat = statIfExists(target)
-    if (!entryStat || entryStat.isSymbolicLink()) {
-      throw new Error(`Refusing to update through a symlink: ${target}`)
-    }
-    if (entryStat.isDirectory()) {
-      collectStaleSkillFiles(target, expectedTargets, stale)
-    } else if (entryStat.isFile()) {
-      if (!expectedTargets.has(target)) stale.push(target)
-    } else {
-      throw new Error(`Refusing to inspect non-file entry: ${target}`)
-    }
-  }
+  return files
 }
 
-function pruneEmptyDirs(directory: string, stopAt: string) {
-  let current = directory
+function pruneEmptyDirs(dir: string, stopAt: string) {
+  let current = dir
   while (current !== stopAt && current.startsWith(stopAt)) {
+    const st = statIfExists(current)
+    if (!st || !st.isDirectory() || st.isSymbolicLink()) break
     if (readdirSync(current).length > 0) break
     rmdirSync(current)
     current = dirname(current)
   }
 }
 
-function loadBundledSkills() {
+function resolveBundledSkillsRoot(): string {
   const cliRoot = dirname(dirname(fileURLToPath(import.meta.url)))
-  const bundledSkillsDir = join(cliRoot, 'assets/skills')
-  const bundledStat = statIfExists(bundledSkillsDir)
-  if (!bundledStat?.isDirectory()) {
-    throw new Error(`Bundled skills not found at ${bundledSkillsDir}. Rebuild or reinstall @sourcespec/cli.`)
-  }
-  const skillNames = readdirSync(bundledSkillsDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name.startsWith('sspc-'))
-    .map((entry) => entry.name)
-    .sort()
-  if (skillNames.length === 0) {
-    throw new Error(`No SourceSpec skills found in ${bundledSkillsDir}.`)
-  }
-  return { bundledSkillsDir, skillNames }
+  const bundled = join(cliRoot, 'assets', 'skills')
+  if (existsSync(bundled)) return bundled
+  const repoSkills = join(dirname(cliRoot), 'skills')
+  if (existsSync(repoSkills)) return repoSkills
+  throw new Error('Could not locate bundled SourceSpec skills')
 }
 
-function formatSkillsLabel(appRoot: string, skillsTargetRoot: string) {
-  const displaySkillsDir = relative(appRoot, skillsTargetRoot)
-  return displaySkillsDir && !displaySkillsDir.startsWith('..') && !isAbsolute(displaySkillsDir)
-    ? displaySkillsDir
-    : skillsTargetRoot
+function expandHome(inputPath: string): string {
+  if (inputPath === '~') return homedir()
+  if (inputPath.startsWith('~/')) return join(homedir(), inputPath.slice(2))
+  return inputPath
 }
 
-function warnIfSchemasMissing() {
-  const installedSchema = join(homedir(), '.sourcespec/schema/functions.yaml')
-  if (!existsSync(installedSchema)) {
-    console.warn(
-      `Note: shared schemas were not found at ${dirname(installedSchema)}. ` +
-      `Run install-local.mjs from the SourceSpec checkout before running catalog checks.`,
-    )
-  }
-}
-
-function parseInitArgs(argv: string[], command: 'init' | 'update' = 'init') {
-  let appArg: string | undefined
+function parseInitArgs(argv: string[]) {
+  let appPath = process.cwd()
   let skillsDirArg: string | undefined
+  let delivery = false
+  let workflow = false
   let force = false
-  for (let index = 0; index < argv.length; index += 1) {
-    const arg = argv[index]
-    if (arg === '--force' && command === 'init') {
-      if (force) throw new Error('Duplicate --force flag')
-      force = true
-    } else if (arg === '--app') {
-      const value = argv[index + 1]
-      if (!value || value.startsWith('--') || appArg !== undefined) {
-        throw new Error('Expected a single path after --app')
-      }
-      appArg = value
-      index += 1
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]
+    if (arg === '--app') {
+      const next = argv[++i]
+      if (!next) throw new Error('--app requires a path')
+      appPath = next
     } else if (arg === '--skills-dir') {
-      const value = argv[index + 1]
-      if (!value || value.startsWith('--') || skillsDirArg !== undefined) {
-        throw new Error('Expected a single path after --skills-dir')
-      }
-      skillsDirArg = value
-      index += 1
+      const next = argv[++i]
+      if (!next) throw new Error('--skills-dir requires a directory path')
+      skillsDirArg = next
+    } else if (arg === '--delivery' || arg === '--skills') {
+      delivery = true
+    } else if (arg === '--workflow') {
+      workflow = true
+    } else if (arg === '--all-skills') {
+      delivery = true
+      workflow = true
+    } else if (arg === '--force') {
+      force = true
     } else {
-      throw new Error(`Unknown option for ${command}: ${arg}`)
+      throw new Error(`Unknown option for init: ${arg}`)
     }
   }
-  return { appArg, skillsDirArg, force }
+
+  return { appRoot: resolve(expandHome(appPath)), skillsDirArg, delivery, workflow, force }
 }
 
-export function runInit(argv = process.argv.slice(2)) {
-  const { appArg, skillsDirArg, force } = parseInitArgs(argv, 'init')
-  const appRoot = resolve(appArg ?? process.cwd())
-  const appStat = statIfExists(appRoot)
-  if (!appStat || !appStat.isDirectory() || appStat.isSymbolicLink()) {
-    throw new Error(`App root must be an existing non-symlink directory: ${appRoot}`)
+function parseUpdateArgs(argv: string[]) {
+  let appPath = process.cwd()
+  let skillsDirArg: string | undefined
+  let delivery = false
+  let workflow = false
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]
+    if (arg === '--app') {
+      const next = argv[++i]
+      if (!next) throw new Error('--app requires a path')
+      appPath = next
+    } else if (arg === '--skills-dir') {
+      const next = argv[++i]
+      if (!next) throw new Error('--skills-dir requires a directory path')
+      skillsDirArg = next
+    } else if (arg === '--delivery' || arg === '--skills') {
+      delivery = true
+    } else if (arg === '--workflow') {
+      workflow = true
+    } else if (arg === '--all-skills') {
+      delivery = true
+      workflow = true
+    } else {
+      throw new Error(`Unknown option for update: ${arg}`)
+    }
   }
 
-  const { bundledSkillsDir, skillNames } = loadBundledSkills()
-  const skillsTargetRoot = skillsDirArg
-    ? (isAbsolute(skillsDirArg) ? resolve(skillsDirArg) : resolve(appRoot, skillsDirArg))
-    : join(appRoot, '.agents/skills')
-  const sourcespecDir = join(appRoot, '.sourcespec')
-  const readmeTarget = join(sourcespecDir, 'README.md')
+  return { appRoot: resolve(expandHome(appPath)), skillsDirArg, delivery, workflow }
+}
+
+function resolveSkillsDir(appRoot: string, skillsDirArg?: string): string {
+  if (!skillsDirArg) return join(appRoot, '.agents', 'skills')
+  const expanded = expandHome(skillsDirArg)
+  return isAbsolute(expanded) ? expanded : resolve(appRoot, expanded)
+}
+
+function installSkillPack(
+  appRoot: string,
+  skillsRoot: string,
+  skillsDir: string,
+  skillNames: string[],
+  options: { overwrite: boolean; cleanRetired: boolean },
+) {
+  assertNoSymlinkSegments(appRoot, skillsDir)
+  const writes: PlannedWrite[] = []
+  const expectedTargets = new Set<string>()
+  const staleFiles: string[] = []
+
+  for (const name of skillNames) {
+    const src = join(skillsRoot, name)
+    if (!existsSync(src)) continue
+    const dst = join(skillsDir, name)
+    assertNoSymlinkSegments(skillsDir, dst)
+    const before = writes.length
+    collectSkillFiles(src, dst, writes)
+    const expectedForSkill = new Set(writes.slice(before).map((w) => w.target))
+    for (const t of expectedForSkill) expectedTargets.add(t)
+    for (const existing of collectFilesInDir(dst)) {
+      if (!expectedForSkill.has(existing)) staleFiles.push(existing)
+    }
+  }
+
+  if (options.cleanRetired) {
+    for (const retired of RETIRED_SKILLS) {
+      const dst = join(skillsDir, retired)
+      staleFiles.push(...collectFilesInDir(dst))
+    }
+  }
+
+  let created = 0
+  let updated = 0
+  let unchanged = 0
+
+  for (const w of writes) {
+    const st = statIfExists(w.target)
+    if (st && (st.isSymbolicLink() || !st.isFile())) {
+      throw new Error(`Refusing to overwrite non-regular file: ${w.target}`)
+    }
+    if (st) {
+      const existing = readFileSync(w.target)
+      if (existing.equals(w.content)) {
+        unchanged++
+        continue
+      }
+      if (!options.overwrite) {
+        throw new Error(`Refusing to overwrite existing skill file without --force: ${w.target}`)
+      }
+      writeFileSync(w.target, w.content)
+      updated++
+    } else {
+      mkdirSync(dirname(w.target), { recursive: true })
+      writeFileSync(w.target, w.content)
+      created++
+    }
+  }
+
+  let removed = 0
+  for (const stale of staleFiles) {
+    if (expectedTargets.has(stale)) continue
+    const st = statIfExists(stale)
+    if (st?.isFile() && !st.isSymbolicLink()) {
+      unlinkSync(stale)
+      pruneEmptyDirs(dirname(stale), skillsDir)
+      removed++
+    }
+  }
+
+  return { created, updated, unchanged, removed }
+}
+
+export function runInit(argv: string[]) {
+  const { appRoot, skillsDirArg, delivery, workflow, force } = parseInitArgs(argv)
+  if (!existsSync(appRoot) || !lstatSync(appRoot).isDirectory()) {
+    throw new Error(`Target app directory does not exist: ${appRoot}`)
+  }
+
+  const sspcDir = join(appRoot, '.sourcespec')
+  assertNoSymlinkSegments(appRoot, sspcDir)
+  mkdirSync(join(sspcDir, 'cache'), { recursive: true })
+
+  const gitignorePath = join(sspcDir, '.gitignore')
+  const readmePath = join(sspcDir, 'README.md')
 
   const writes: PlannedWrite[] = [
-    { target: readmeTarget, content: Buffer.from(readmeContent, 'utf8'), kind: 'readme' },
+    { target: gitignorePath, content: Buffer.from(gitignoreContent, 'utf8'), kind: 'gitignore' },
+    { target: readmePath, content: Buffer.from(readmeContent, 'utf8'), kind: 'readme' },
   ]
-  for (const name of skillNames) {
-    collectSkillFiles(join(bundledSkillsDir, name), join(skillsTargetRoot, name), writes)
-  }
 
-  assertNoSymlinkSegments(appRoot, sourcespecDir)
-  assertNoSymlinkSegments(appRoot, skillsTargetRoot)
-
-  const conflicts: string[] = []
-  const actions: Array<{ write: PlannedWrite; action: 'create' | 'update' | 'unchanged' }> = []
-  for (const write of writes) {
-    assertNoSymlinkSegments(write.kind === 'readme' ? sourcespecDir : skillsTargetRoot, dirname(write.target))
-    const entry = statIfExists(write.target)
-    if (!entry) {
-      actions.push({ write, action: 'create' })
-    } else if (!entry.isFile() || entry.isSymbolicLink()) {
-      throw new Error(`Refusing to overwrite non-file or symlink: ${write.target}`)
-    } else if (readFileSync(write.target).equals(write.content)) {
-      actions.push({ write, action: 'unchanged' })
-    } else if (force) {
-      actions.push({ write, action: 'update' })
-    } else {
-      conflicts.push(write.target)
+  for (const w of writes) {
+    const st = statIfExists(w.target)
+    if (!st || force) {
+      writeFileSync(w.target, w.content)
     }
   }
 
-  if (conflicts.length > 0) {
-    throw new Error(
-      `Refusing to overwrite modified SourceSpec files without --force:\n  ${conflicts.join('\n  ')}`,
+  // Warm the local graph cache and report detected stack components
+  const { graph } = loadOrBuildGraph(appRoot, { noCache: true, writeCache: true })
+  const lines: string[] = [
+    `Initialized SourceSpec in ${appRoot}`,
+    `  Cache:     .sourcespec/cache/graph.json (gitignored via .sourcespec/.gitignore)`,
+    `  Detected:  ${graph.stats.files} TS/JS files | ${graph.stats.tables} tables | ${graph.stats.endpoints} endpoints | ${graph.stats.functions} functions | ${graph.stats.tests} tests | ${graph.stats.behaviors} behaviors`,
+  ]
+
+  const selectedSkills: string[] = [
+    ...(delivery ? DELIVERY_SKILLS : []),
+    ...(workflow ? WORKFLOW_SKILLS : []),
+  ]
+
+  if (selectedSkills.length) {
+    const skillsRoot = resolveBundledSkillsRoot()
+    const skillsDir = resolveSkillsDir(appRoot, skillsDirArg)
+    const res = installSkillPack(appRoot, skillsRoot, skillsDir, selectedSkills, {
+      overwrite: force,
+      cleanRetired: false,
+    })
+    const packs = [delivery ? 'delivery (5)' : null, workflow ? 'workflow (3)' : null].filter(Boolean).join(' + ')
+    lines.push(
+      `  Skills:    installed ${packs} into ${relative(appRoot, skillsDir) || skillsDir} (${res.created} created, ${res.updated} updated, ${res.unchanged} unchanged)`,
     )
+  } else {
+    lines.push('  Skills:    none (CLI-only; pass --delivery and/or --workflow to install optional skills)')
   }
 
-  mkdirSync(sourcespecDir, { recursive: true })
-  mkdirSync(skillsTargetRoot, { recursive: true })
-  let created = 0
-  let updated = 0
-  let unchanged = 0
-  for (const { write, action } of actions) {
-    if (action === 'unchanged') {
-      unchanged += 1
-      continue
-    }
-    mkdirSync(dirname(write.target), { recursive: true })
-    writeFileSync(write.target, write.content)
-    if (action === 'create') created += 1
-    else updated += 1
-  }
-
-  const skillsLabel = formatSkillsLabel(appRoot, skillsTargetRoot)
-  console.log(
-    `Initialized SourceSpec in ${appRoot}: ${skillNames.length} skills in ${skillsLabel} ` +
-    `(${created} created, ${updated} updated, ${unchanged} unchanged).`,
-  )
-  warnIfSchemasMissing()
+  console.log(lines.join('\n'))
 }
 
-export function runUpdate(argv = process.argv.slice(2)) {
-  const { appArg, skillsDirArg } = parseInitArgs(argv, 'update')
-  const appRoot = resolve(appArg ?? process.cwd())
-  const appStat = statIfExists(appRoot)
-  if (!appStat || !appStat.isDirectory() || appStat.isSymbolicLink()) {
-    throw new Error(`App root must be an existing non-symlink directory: ${appRoot}`)
+export function runUpdate(argv: string[]) {
+  const { appRoot, skillsDirArg, delivery, workflow } = parseUpdateArgs(argv)
+  if (!existsSync(appRoot) || !lstatSync(appRoot).isDirectory()) {
+    throw new Error(`Target app directory does not exist: ${appRoot}`)
   }
 
-  const { bundledSkillsDir, skillNames } = loadBundledSkills()
-  const skillsTargetRoot = skillsDirArg
-    ? (isAbsolute(skillsDirArg) ? resolve(skillsDirArg) : resolve(appRoot, skillsDirArg))
-    : join(appRoot, '.agents/skills')
-  const sourcespecDir = join(appRoot, '.sourcespec')
-  const skillsLabel = formatSkillsLabel(appRoot, skillsTargetRoot)
+  const skillsDir = resolveSkillsDir(appRoot, skillsDirArg)
+  const skillsRoot = resolveBundledSkillsRoot()
 
-  assertNoSymlinkSegments(appRoot, sourcespecDir)
-  assertNoSymlinkSegments(appRoot, skillsTargetRoot)
+  // Auto-detect installed packs if no pack flags were passed
+  const hasAnyDelivery =
+    DELIVERY_SKILLS.some((s) => existsSync(join(skillsDir, s))) ||
+    ['sspc-change', 'sspc-close-change', 'sspc-functions-catalog'].some((s) => existsSync(join(skillsDir, s)))
+  const hasAnyWorkflow = WORKFLOW_SKILLS.some((s) => existsSync(join(skillsDir, s)))
 
-  const hasSourcespecDir = Boolean(statIfExists(sourcespecDir)?.isDirectory())
-  const hasAnyInstalledSkill = Boolean(statIfExists(skillsTargetRoot)?.isDirectory()) &&
-    readdirSync(skillsTargetRoot, { withFileTypes: true })
-      .some((entry) => entry.isDirectory() && entry.name.startsWith('sspc-'))
-  if (!hasSourcespecDir && !hasAnyInstalledSkill) {
-    throw new Error(
-      `SourceSpec is not initialized in ${appRoot} (neither .sourcespec nor SourceSpec skills in ${skillsLabel} were found). Run \`sourcespec init\` first.`,
+  const installDelivery = delivery || (!delivery && !workflow && hasAnyDelivery)
+  const installWorkflow = workflow || (!delivery && !workflow && hasAnyWorkflow)
+
+  const selectedSkills: string[] = [
+    ...(installDelivery ? DELIVERY_SKILLS : []),
+    ...(installWorkflow ? WORKFLOW_SKILLS : []),
+  ]
+
+  if (!selectedSkills.length) {
+    console.log(
+      `No SourceSpec skill packs detected in ${relative(appRoot, skillsDir) || skillsDir}. Pass --delivery and/or --workflow to install them.`,
     )
+    return
   }
 
-  const writes: PlannedWrite[] = []
-  for (const name of skillNames) {
-    collectSkillFiles(join(bundledSkillsDir, name), join(skillsTargetRoot, name), writes)
-  }
-  const expectedTargets = new Set(writes.map((write) => write.target))
+  const res = installSkillPack(appRoot, skillsRoot, skillsDir, selectedSkills, {
+    overwrite: true,
+    cleanRetired: true,
+  })
 
-  const actions: Array<{ write: PlannedWrite; action: 'create' | 'update' | 'unchanged' }> = []
-  for (const write of writes) {
-    assertNoSymlinkSegments(skillsTargetRoot, dirname(write.target))
-    const entry = statIfExists(write.target)
-    if (!entry) {
-      actions.push({ write, action: 'create' })
-    } else if (!entry.isFile() || entry.isSymbolicLink()) {
-      throw new Error(`Refusing to overwrite non-file or symlink: ${write.target}`)
-    } else if (readFileSync(write.target).equals(write.content)) {
-      actions.push({ write, action: 'unchanged' })
-    } else {
-      actions.push({ write, action: 'update' })
-    }
-  }
-
-  const staleFiles: string[] = []
-  for (const name of skillNames) {
-    collectStaleSkillFiles(join(skillsTargetRoot, name), expectedTargets, staleFiles)
-  }
-
-  mkdirSync(skillsTargetRoot, { recursive: true })
-  let created = 0
-  let updated = 0
-  let unchanged = 0
-  for (const { write, action } of actions) {
-    if (action === 'unchanged') {
-      unchanged += 1
-      continue
-    }
-    mkdirSync(dirname(write.target), { recursive: true })
-    writeFileSync(write.target, write.content)
-    if (action === 'create') created += 1
-    else updated += 1
-  }
-
-  for (const stale of staleFiles) {
-    unlinkSync(stale)
-    pruneEmptyDirs(dirname(stale), skillsTargetRoot)
-  }
-
+  const packs = [installDelivery ? 'delivery (5)' : null, installWorkflow ? 'workflow (3)' : null]
+    .filter(Boolean)
+    .join(' + ')
   console.log(
-    `Updated SourceSpec skills in ${appRoot}: ${skillNames.length} skills in ${skillsLabel} ` +
-    `(${created} created, ${updated} updated, ${staleFiles.length} removed, ${unchanged} unchanged).`,
+    `Updated SourceSpec skills (${packs}) in ${relative(appRoot, skillsDir) || skillsDir}: ${res.created} created, ${res.updated} updated, ${res.unchanged} unchanged, ${res.removed} retired/stale removed.`,
   )
-  warnIfSchemasMissing()
 }

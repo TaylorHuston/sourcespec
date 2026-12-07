@@ -11,22 +11,24 @@ Turn a behavioral Change into a technical goal and evidence-backed starting asse
 
 Accept a selected Change, its approval state, explicit app/repository scope, relevant behavioral records and available Pillar 2 evidence. Resolve ownership from supplied context or verified workspace mappings, not matching names. Read applicable guides and relevant Git status/diffs. Reuse inspected context and valid approvals; ask only for missing choices that materially affect the brief. When composed, return unresolved choices to the caller.
 
-Normally work from an approved behavioral Change. A requested preliminary assessment can use a draft, but label the brief provisional and name unsettled behavioral decisions. Never infer approval from a proposal's existence. If no behavioral Change is available, discuss the technical question or return a handoff to [sspc-change](../sspc-change/SKILL.md), rather than inventing product intent.
+Normally work from an approved behavioral Change. A requested preliminary assessment can use a draft, but label the brief provisional and name unsettled behavioral decisions. Never infer approval from a proposal's existence. If no behavioral Change is available, discuss the technical question or return a handoff to [sspc-change-proposal](../sspc-change-proposal/SKILL.md), rather than inventing product intent.
 
 Default output: `implementation-brief.md` alongside the selected canonical Change, whether it lives in an Idea or a repository. Follow the app's declared brief convention or an explicitly approved destination when different. If the default home cannot safely hold the brief, ask for a private destination before saving. Do not move existing artifacts. A request for the brief permits saving that artifact within resolved scope, not application mutation. Discussion-only requests stay in chat. Check collisions and reread before revising an existing brief; preserve unrelated material. Use the owning guarded note-writing interface and keep private planning out of public repositories.
 
-## Investigate just enough
+## Investigate with `sourcespec inspect` first
 
-Start at the affected Features, Rules and Scenarios, then follow available test/step-definition links, function/test inventories, operation maps, data-model maps, traces or coverage. Inspect the relevant actual source and focused callers/consumers to corroborate likely touchpoints and impacts. No single map is required; missing or stale maps are explicit gaps, not a reason to fabricate precision or block a useful early assessment.
+Use the standalone SourceSpec CLI (`~/.sourcespec/bin/sourcespec`) as your primary deterministic blast-radius map before falling back to broad repo search:
 
-Distinguish:
-- **Observed:** an identified run demonstrates this connection; record its revision/environment when available.
-- **Source-confirmed:** inspected definitions, calls, registrations or contracts establish the connection statically, not that execution occurred.
-- **Possible:** a hypothesis needing confirmation.
+1. Run `~/.sourcespec/bin/sourcespec list` (or `list behaviors`, `list endpoints`, `list tables`) to see the repo's exact nodes.
+2. Run `~/.sourcespec/bin/sourcespec inspect <target>` starting from the **affected Behaviors/Features** (to trace `Behavior → Tests/Steps → Endpoints → Functions → Tables`), then loop into any **shared Tables/Columns** (`table:Model` or `table:Model.column`), **Endpoints** (`endpoint:METHOD:/path`), and **Functions** (`file#name`) that will be modified.
+3. Inspect the relevant source files only at the confirmed touchpoints to verify constraints, edge cases, and anything across boundaries that static analysis cannot see (e.g., frontend components calling an endpoint whose contract is changing, or dynamic SQL).
 
-Catalog entries and coverage are not complete dependency graphs. Show where evidence stops at mocks, process/API/event boundaries or external systems. Include governing contracts, configuration and data rules when functions alone do not explain the behavior. Do not infer test success or semantic verification from a test link or a covered function.
+Distinguish edge provenance honestly in the brief:
+- **Observed (`observed-runtime-http` / test run):** an actual execution demonstrated the connection (e.g., browser scenario hitting an endpoint).
+- **Source-confirmed (`static`, `static-http`, `gherkin-match`):** compiler/AST analysis or direct source inspection established the call, route, table read/write, or step match statically.
+- **Possible:** a hypothesis needing confirmation (for example, UI components across an HTTP boundary when runtime capture has not yet been run).
 
-Use targeted reads and existing evidence first. Non-writing catalog checks may help when freshness matters and the documented command is safe; they are not mandatory gates. Do not refresh catalogs, run tests/builds, read user database rows, install tools or start services merely to prepare a brief. Report those as later verification work unless separately authorized and appropriate.
+Show where evidence stops at mocks, browser/HTTP boundaries, or external systems. Do not infer semantic verification merely because a test or scenario executes a function or endpoint. Do not run tests, builds, or mutate application state merely to prepare a brief (the CLI's local `.sourcespec/cache/graph.json` auto-refreshes safely).
 
 ## Write the technical goal, not a script
 
@@ -43,9 +45,9 @@ The brief evolves with discoveries. Technical discoveries may change its assessm
 
 ## Completion expectations and return
 
-Name the outcomes needed to complete the Change, not a mandated procedure: implemented approved behavior, appropriate fresh verification, reconciled behavioral records, refreshed implementation maps/links where supported, and explicit resolution of material discrepancies. Editing a Feature alone does not prove it implemented; writing code alone does not regenerate a map. Prefer executable/generated evidence, with targeted human review for remaining gaps. Do not require mechanisms an app does not have; name limitations and the necessary acceptance decision instead.
+Name the outcomes needed to complete the Change, not a mandated procedure: implemented approved behavior, appropriate fresh verification (including preserving unaffected existing scenarios), reconciled behavioral records, and explicit resolution of material discrepancies. Editing a Feature alone does not prove it implemented. Prefer executable evidence, with targeted human review for remaining gaps.
 
-Return the path or chat-only brief, selected Change/approval state, likely touchpoints, consequential blast radius/constraints, unknowns and any human decisions. Distinguish checks actually run from future verification. Stop at the technical handoff: no changes to specs, code, tests, catalogs, ADRs or Change approval; no implementation, commits, services or delegation automatically.
+Return the path or chat-only brief, selected Change/approval state, likely touchpoints (with provenance), consequential blast radius/constraints (including shared-table readers/writers and affected endpoints/behaviors), unknowns, any ADR candidates, and any human decisions. Stop at the technical handoff: no changes to specs, code, tests, ADRs or Change approval; no implementation, commits, services or delegation automatically.
 
 ## First-pass checks
 

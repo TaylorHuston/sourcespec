@@ -1,16 +1,17 @@
 ---
 name: sspc-behaviors
-description: Establish and maintain a repository's current-state executable behavioral baseline in Gherkin features/*.feature, bootstrapping the stack's BDD runner when absent and reconciling approved Changes back into Concern 1 and Concern 2.
+description: Establish and maintain a repository's current-state executable behavioral baseline in Gherkin features/*.feature, bootstrapping the stack's BDD runner when absent and reconciling approved Changes back into Concern 1.
 ---
 
 # Current-state behavioral baseline
 
-Maintain executable current-state behavior in Gherkin (`features/*.feature`) and keep it reconciled with the application and its catalogs. Use this skill when establishing a repo's behavioral baseline for the first time, implementing an approved Change, or verifying that documented behavior matches the running app.
+Maintain executable current-state behavior in Gherkin (`features/*.feature`) and keep it reconciled with the running application. Use this skill when establishing a repo's behavioral baseline for the first time, implementing an approved Change, or verifying that documented behavior matches the app.
 
 ## Boundaries
 
-- `features/*.feature` owns **current accepted behavior**, not planned or unimplemented Changes. Draft proposed deltas with `sspc-change` first; apply them here only when implementing or reconciling accepted behavior.
+- `features/*.feature` owns **current accepted behavior**, not planned or unimplemented Changes. Draft proposed deltas with `sspc-change-proposal` first; apply them here only when implementing or reconciling accepted behavior.
 - If a repository declares YAML Requirements (`.sourcespec/requirements/*.yaml`) or another behavioral owner instead of Gherkin, follow that declared convention rather than creating a parallel baseline.
+- **Anti-test-weakening guardrail:** If an existing scenario fails during implementation and the approved Change did **not** explicitly authorize retiring or narrowing that user-facing transition/guarantee, **stop and surface the conflict to the human** rather than rewriting or weakening the existing `.feature` scenario to keep the suite green.
 - Do not commit, push, or activate external services without explicit authorization.
 
 ## Bootstrap an executable BDD runner (first-time setup)
@@ -21,21 +22,25 @@ If the repository does not yet have an executable Gherkin runner when implementi
 2. Install and wire the idiomatic Gherkin runner for that stack (for example, `@cucumber/cucumber` for Node/TypeScript, `behave` for Python, `godog` for Go), adding a single clear command to run the suite (such as `npm run bdd`).
 3. Keep step definitions and test-harness support (HTTP client, browser driver, disposable test database/fixtures) cleanly separated from `.feature` files (for example, `features/step_definitions/` and `features/support/`).
 4. Prefer driving the real application boundary (HTTP API, CLI, or UI) against disposable test state rather than mocking core domain logic.
+5. **Runtime HTTP bridge for browser BDD (recommended):** When scenarios drive the app through a real browser (e.g., Playwright), attach a lightweight `page.on("request", ...)` recorder in Cucumber's `Before`/`After`/`AfterAll` hooks that writes observed same-origin API requests per scenario into `.sourcespec/cache/runtime-edges.json` (`{ version: 1, scenarios: [{ feature, scenario, requests: [{ method, path }] }] }`). That lets `sourcespec inspect` deterministically trace browser scenarios into server endpoints, functions, and tables with zero manual mappings.
 
 ## Authoring and updating `.feature` files
 
 - Write Features, User Story narratives, Rules, and Given/When/Then Scenarios strictly in **domain language**.
 - Keep `.feature` prose free of code symbols, file paths, HTTP implementation details, and SQL; step definitions own the executable translation.
+- **Keep specs readable as a normative contract:**
+  - Use Gherkin's free-text description under `Rule:` to state explicit normative bounds and invariants (for example, valid rating increments, integer minimums, or role restrictions).
+  - Avoid burying concrete test fixtures or invalid inputs behind opaque step wording (*"has varied statuses"*, *"invalid inputs are rejected"*); prefer explicit values or `Examples:` tables, and keep scenarios focused instead of chaining many unrelated checks into one mega-scenario.
 - Group scenarios coherently by domain capability, preserving existing stable filenames, scenario names, and tags where behavior is unchanged.
 - When implementing an approved Change, reconcile every **add / modify / remove / preserve** delta into the affected `.feature` files and step definitions:
   - Add scenarios for newly introduced behavior and important failure/permission paths.
-  - Update modified scenarios to reflect the new accepted outcome.
+  - Update modified scenarios only where the approved Change explicitly changed the accepted outcome.
   - Remove scenarios only for deliberately retired behavior.
   - Keep preserved scenarios passing untouched.
 
-## Verify and reconcile
+## Verify
 
 1. Run the repository's BDD suite and confirm all relevant scenarios pass (and report any skipped or unrun checks honestly).
 2. Run the repository's existing unit/integration tests and typecheck/lint checks.
-3. Refresh and check the applicable Concern 2 catalogs (`sspc-functions`, `sspc-tests`, and `sspc-data-models` where SQLite is used) so code, tests, and schema inventories stay aligned with the behavioral baseline.
-4. Note that passing scenarios prove only the exercised examples, not exhaustive coverage; static JS/TS test catalogs do not inventory Gherkin scenarios.
+3. No committed YAML catalog refresh is required; `sourcespec inspect` automatically updates `.sourcespec/cache/graph.json` (and reads `.sourcespec/cache/runtime-edges.json` when captured).
+4. Note honestly what passing scenarios prove (the exercised examples, not exhaustive proof of all paths).

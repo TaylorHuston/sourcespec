@@ -1,5 +1,5 @@
 ---
-name: sspc-change
+name: sspc-change-proposal
 description: Turn a plain-language request into a reviewed behavioral Change proposal using existing Features, Rules and Scenarios. Pillar 3 planning only; no implementation plan or current-state spec edits.
 ---
 
@@ -32,7 +32,7 @@ Start with the relevant `.feature` files: Feature/User Story narratives, Rules, 
 
 An app's declared behavioral owner may still use Markdown Stories or YAML Requirements. Read those as legacy baseline evidence without silently converting them or requiring a parallel format. Missing or incomplete Pillar 1 records are a discovery gap, not proof that behavior is absent. Distinguish documented accepted behavior, requested behavior, and any supplied observations or test results. A passing run supports its exercised examples, not completeness.
 
-No function catalog, code blast-radius analysis, CLI check, or test run is a prerequisite for a behavioral proposal. Consult a contract or focused technical evidence only if needed to resolve a material behavioral constraint; record the resulting constraint or unresolved question, not an implementation plan. Never refresh catalogs, install tools, read user database rows, or activate services as a side effect.
+No code blast-radius analysis, CLI check, or test run is a prerequisite for a behavioral proposal. Consult a contract or focused technical evidence only if needed to resolve a material behavioral constraint; record the resulting constraint or unresolved question, not an implementation plan. Never install tools, read user database rows, or activate services as a side effect.
 
 ## Describe the behavioral delta
 
@@ -57,13 +57,16 @@ Use [assets/change-template.md](assets/change-template.md). Resolve **one canoni
 2. Otherwise follow the app's declared Change convention (look in its `AGENTS.md` and the owning guide it links). A Change may live in the app repository, its Idea, or another named planning location. Do not invent a repo path when none is declared.
 3. If no location is declared and a private Idea is verified, fall back to `<Idea>/proposals/sspc/<YYYY-MM-DD-short-slug>/change.md`. If no safe owner is known, or multiple apps disagree on the home, ask before saving. Discussion can continue in chat.
 
-Keep one authoritative draft; link to it rather than keeping editable copies. Track lifecycle state with the lightweight `status` frontmatter field (`draft` while authoring, `approved` once the human explicitly approves the proposal, and `completed` or `abandoned` when closed out via `sspc-close-change`). Approval does not automatically move it. A planning invocation permits saving within the resolved scope, not implementation. Check collisions and use the owner's normal guarded write process. Honor discussion-only/no-write requests. Save only public-safe material in public repositories; moving or copying private planning there requires explicit approval for the material being transferred. Retain `workflow: sspc-change` as a pilot marker, not an SDD schema or CLI validation contract. Do not use inactive SDD Change stores.
+Keep one authoritative draft; link to it rather than keeping editable copies. Track lifecycle state with the lightweight `status` frontmatter field (`draft` while authoring, `approved` once the human explicitly approves the proposal, and `completed` or `abandoned` when closed out via `sspc-change-close`). Approval does not automatically move it. A planning invocation permits saving within the resolved scope, not implementation. Check collisions and use the owner's normal guarded write process. Honor discussion-only/no-write requests. Save only public-safe material in public repositories; moving or copying private planning there requires explicit approval for the material being transferred. Retain `workflow: sspc-change` as a pilot marker, not an SDD schema or CLI validation contract. Do not use inactive SDD Change stores.
 
-Leave current `.feature` files, other accepted behavioral records, tests, code, contracts, catalogs and databases unchanged. No new companion implementation plan, task ledger, CLI generator or lifecycle machinery is required. Do not migrate old proposal formats automatically.
+Leave current `.feature` files, other accepted behavioral records, tests, code, contracts and databases unchanged. No new companion implementation plan, task ledger, CLI generator or lifecycle machinery is required. Do not migrate old proposal formats automatically.
 
-Return the draft path (or chat-only proposal), outcome, add/modify/remove/preserve summary, and the material constraints/questions/gaps. Request human review; record approval or revisions only when explicitly given. When composed, return that decision requirement to the caller. Approval accepts the behavioral proposal; it does not authorize implementation, Git operations, deployment or service activation. Stop here.
+Return the draft path (or chat-only proposal), outcome, add/modify/remove/preserve summary, and the material constraints/questions/gaps. Request human review; record approval or revisions only when explicitly given. When composed, return that decision requirement to the caller. Approval accepts the behavioral proposal; it does not authorize implementation, Git operations, deployment or service activation.
 
-For a later technical handoff, the user/caller may request [sspc-implementation-brief](../sspc-implementation-brief/SKILL.md). Consequential technical decisions can be assessed with [sspc-adr](../sspc-adr/SKILL.md). Once implemented and reconciled (or deliberately dropped), close and archive the Change with [sspc-close-change](../sspc-close-change/SKILL.md). These are optional separately authorized capabilities, not automatic next steps or dependencies of behavioral intent capture.
+**Guided next-step handoff:** Once the human explicitly approves the Change (and `status: approved` is recorded), offer concrete next steps rather than stopping silently:
+- **Recommended for changes touching existing behaviors, routes, or tables:** run [sspc-implementation-brief](../sspc-implementation-brief/SKILL.md) (which uses `sourcespec inspect` to map exact touchpoints and blast radius before editing code).
+- **For trivial or isolated additions:** proceed directly to implementation and executable behavior updates via [sspc-behaviors](../sspc-behaviors/SKILL.md).
+- Consequential technical decisions can be captured with [sspc-adr](../sspc-adr/SKILL.md), and once verified, close and archive the Change with [sspc-change-close](../sspc-change-close/SKILL.md). Stop and wait for the user's choice.
 
 ## First-pass verification
 

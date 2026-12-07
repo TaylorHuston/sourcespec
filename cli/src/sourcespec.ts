@@ -1,47 +1,85 @@
 #!/usr/bin/env node
+import { loadOrBuildGraph } from './graph/cache.js'
+import { resolveAppRoot } from './graph/extract-ts.js'
+import { formatList, inspectTarget } from './graph/query.js'
+import { runInit, runUpdate } from './init.js'
 
-const [area, action, ...options] = process.argv.slice(2)
+const [command, ...rest] = process.argv.slice(2)
+
 const usage =
-  'Usage: sourcespec init [--app <path>] [--skills-dir <dir>] [--force]\n' +
-  '       sourcespec update [--app <path>] [--skills-dir <dir>]\n' +
-  '       sourcespec sspc-functions probe|write|check|locations --app <absolute-app-root> [--force for write]\n' +
-  '       sourcespec sspc-functions probe|write|check|locations --project <absolute-config-root> --scope <relative-owned-directory|@root> [--force for write]\n' +
-  '       sourcespec sspc-tests write|check --app <absolute-app-root> [--force for write]\n' +
-  '       sourcespec sspc-data-models probe|write|check --app <absolute-app-root> --sqlite <absolute-schema-db> [--force for write]\n' +
-  '       sourcespec sspc-requirements check --app <absolute-app-root>'
+  'Usage:\n' +
+  '  sourcespec inspect <target> [--app <path>] [--json] [--no-cache]\n' +
+  '  sourcespec list [behaviors|endpoints|functions|tables|tests] [--app <path>] [--all] [--json] [--no-cache]\n' +
+  '  sourcespec init [--app <path>] [--delivery] [--workflow] [--all-skills] [--skills-dir <dir>] [--force]\n' +
+  '  sourcespec update [--app <path>] [--delivery] [--workflow] [--all-skills] [--skills-dir <dir>]\n'
 
-if (area === 'init' || area === 'update') {
-  const commandArgs = process.argv.slice(3)
-  try {
-    const { runInit, runUpdate } = await import('./init.js')
-    if (area === 'init') runInit(commandArgs)
-    else runUpdate(commandArgs)
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : error)
-    process.exitCode = 1
-  }
-} else {
-  const forceCount = options.filter((option) => option === '--force').length
-  const valid = ((area === 'sspc-functions' && ['probe', 'write', 'check', 'locations'].includes(action ?? '')) ||
-    (area === 'sspc-tests' && ['write', 'check'].includes(action ?? '')) ||
-    (area === 'sspc-data-models' && ['probe', 'write', 'check'].includes(action ?? '')) ||
-    (area === 'sspc-requirements' && action === 'check')) &&
-    (forceCount === 0 || (forceCount === 1 && action === 'write'))
-  if (!valid) {
-    console.error(usage)
-    process.exitCode = 2
-  } else {
-    // The adapters validate scope. Normalize --force so it is accepted anywhere after write.
-    process.argv.splice(2, process.argv.length - 2, ...options.filter((option) => option !== '--force'),
-      ...(forceCount ? ['--force'] : []), `--${action}`)
-    try {
-      if (area === 'sspc-functions') await import('./functions.js')
-      else if (area === 'sspc-tests') await import('./tests.js')
-      else if (area === 'sspc-data-models') await import('./data-models.js')
-      else await import('./requirements.js')
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : error)
-      process.exitCode = 1
+function parseGraphFlags(args: string[]) {
+  let appPath: string | undefined
+  let json = false
+  let noCache = false
+  let all = false
+  const positionals: string[] = []
+
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]
+    if (arg === '--app') {
+      const next = args[++i]
+      if (!next) throw new Error('--app requires a directory path')
+      appPath = next
+    } else if (arg === '--json') {
+      json = true
+    } else if (arg === '--no-cache') {
+      noCache = true
+    } else if (arg === '--all') {
+      all = true
+    } else if (arg.startsWith('-')) {
+      throw new Error(`Unknown option: ${arg}`)
+    } else {
+      positionals.push(arg)
     }
   }
+
+  return { appRoot: resolveAppRoot(appPath), json, noCache, all, positionals }
+}
+
+try {
+  if (!command || command === '-h' || command === '--help') {
+    console.log(usage)
+  } else if (command === 'init') {
+    runInit(rest)
+  } else if (command === 'update') {
+    runUpdate(rest)
+  } else if (command === 'list') {
+    const { appRoot, json, noCache, all, positionals } = parseGraphFlags(rest)
+    if (positionals.length > 1) throw new Error('list accepts at most one optional kind filter')
+    const { graph, cacheHit } = loadOrBuildGraph(appRoot, { noCache })
+    const result = formatList(graph, positionals[0], { all })
+    if (json) {
+      console.log(JSON.stringify({ cacheHit, stats: graph.stats, items: result.items }, null, 2))
+    } else {
+      console.log(result.text)
+    }
+  } else if (command === 'inspect') {
+    const { appRoot, json, noCache, positionals } = parseGraphFlags(rest)
+    if (!positionals.length) {
+      console.error('inspect requires a target (behavior, endpoint, function, table, or table.column)\n\n' + usage)
+      process.exitCode = 2
+    } else {
+      const target = positionals.join(' ')
+      const { graph, cacheHit } = loadOrBuildGraph(appRoot, { noCache })
+      const result = inspectTarget(graph, target)
+      if (json) {
+        console.log(JSON.stringify({ cacheHit, ...result, text: undefined }, null, 2))
+      } else {
+        console.log(result.text)
+      }
+      if (result.matchedKind === 'not-found') process.exitCode = 1
+    }
+  } else {
+    console.error(`Unknown command: ${command}\n\n${usage}`)
+    process.exitCode = 2
+  }
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error))
+  process.exitCode = 1
 }
