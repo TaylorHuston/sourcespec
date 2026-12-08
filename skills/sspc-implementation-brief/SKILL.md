@@ -15,13 +15,11 @@ Normally work from an approved behavioral Change. A requested preliminary assess
 
 Default output: `implementation-brief.md` alongside the selected canonical Change, whether it lives in an Idea or a repository. Follow the app's declared brief convention or an explicitly approved destination when different. If the default home cannot safely hold the brief, ask for a private destination before saving. Do not move existing artifacts. A request for the brief permits saving that artifact within resolved scope, not application mutation. Discussion-only requests stay in chat. Check collisions and reread before revising an existing brief; preserve unrelated material. Use the owning guarded note-writing interface and keep private planning out of public repositories.
 
-## Investigate with `sourcespec inspect` first
+## Investigate just enough
 
-Use the standalone SourceSpec CLI (`~/.sourcespec/bin/sourcespec`) as your primary deterministic blast-radius map before falling back to broad repo search:
+Start from the affected Features, Rules, Scenarios, and relevant source files using targeted reads and search. Where available, you can also use the standalone SourceSpec CLI (`~/.sourcespec/bin/sourcespec list --match <query>` and `~/.sourcespec/bin/sourcespec inspect <target>`) alongside normal search to trace multi-hop callers, shared tables/columns (`table:Model` or `table:Model.column`), REST endpoints (`endpoint:METHOD:/path`), and indirect tests or runtime-linked behaviors (`observed-runtime-http`) without adding unnecessary round-trips on small repos.
 
-1. Run `~/.sourcespec/bin/sourcespec list` (or `list behaviors`, `list endpoints`, `list tables`) to see the repo's exact nodes.
-2. Run `~/.sourcespec/bin/sourcespec inspect <target>` starting from the **affected Behaviors/Features** (to trace `Behavior → Tests/Steps → Endpoints → Functions → Tables`), then loop into any **shared Tables/Columns** (`table:Model` or `table:Model.column`), **Endpoints** (`endpoint:METHOD:/path`), and **Functions** (`file#name`) that will be modified.
-3. Inspect the relevant source files only at the confirmed touchpoints to verify constraints, edge cases, and anything across boundaries that static analysis cannot see (e.g., frontend components calling an endpoint whose contract is changing, or dynamic SQL).
+Inspect the actual source files at confirmed touchpoints to verify runtime semantics, hooks, bulk operations, and constraints across boundaries that static analysis cannot see (such as frontend callers of an endpoint whose contract is changing, or dynamic SQL).
 
 Distinguish edge provenance honestly in the brief:
 - **Observed (`observed-runtime-http` / test run):** an actual execution demonstrated the connection (e.g., browser scenario hitting an endpoint).
