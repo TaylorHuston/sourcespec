@@ -262,15 +262,30 @@ function extractPathFromUrl(rawUrl: string): string | null {
 }
 
 function unwrapSymbol(ts: typeof skillTs, checker: TS.TypeChecker, sym: TS.Symbol | undefined): TS.Symbol | undefined {
-  if (!sym) return undefined
-  if (sym.flags & ts.SymbolFlags.Alias) {
-    try {
-      return checker.getAliasedSymbol(sym)
-    } catch {
-      return sym
+  let cur = sym
+  const seen = new Set<TS.Symbol>()
+  while (cur && !seen.has(cur)) {
+    seen.add(cur)
+    if (cur.flags & ts.SymbolFlags.Alias) {
+      try {
+        cur = checker.getAliasedSymbol(cur)
+        continue
+      } catch {
+        break
+      }
     }
+    // Follow `export default someFn` where symbol resolves to the ExportAssignment
+    const decl = cur.valueDeclaration ?? cur.declarations?.[0]
+    if (decl && ts.isExportAssignment(decl) && ts.isIdentifier(decl.expression)) {
+      const inner = checker.getSymbolAtLocation(decl.expression)
+      if (inner && inner !== cur) {
+        cur = inner
+        continue
+      }
+    }
+    break
   }
-  return sym
+  return cur
 }
 
 function isExportedDeclaration(ts: typeof skillTs, node: TS.Node): boolean {
@@ -749,6 +764,50 @@ export function extractGraph(appRootInput: string, fingerprint: string, scopeSub
     visitPass1(sf)
   }
 
+  const extractWrappedFnId = (expr: TS.Expression, depth = 0): string | undefined => {
+    if (depth > 4) return undefined
+    if (ts.isIdentifier(expr)) {
+      const inner = unwrapSymbol(ts, checker, checker.getSymbolAtLocation(expr))
+      if (!inner) return undefined
+      const direct = symbolToFnId.get(inner)
+      if (direct) return direct
+      for (const d of inner.declarations ?? []) {
+        const fromDecl = declToFnId.get(d)
+        if (fromDecl) return fromDecl
+      }
+      return undefined
+    }
+    if (ts.isCallExpression(expr)) {
+      // Handle HOF decorators like `export default traceFunction({ ... })(presentDocument)` or `memoize(myFn)`
+      for (const arg of expr.arguments) {
+        const hit = extractWrappedFnId(arg, depth + 1)
+        if (hit) return hit
+      }
+    }
+    if (ts.isParenthesizedExpression(expr)) return extractWrappedFnId(expr.expression, depth + 1)
+    return undefined
+  }
+
+  const resolveFnId = (node: TS.Node): string | undefined => {
+    const sym = unwrapSymbol(ts, checker, checker.getSymbolAtLocation(node))
+    if (!sym) return undefined
+    const direct = symbolToFnId.get(sym)
+    if (direct) return direct
+    for (const d of sym.declarations ?? []) {
+      const fromDecl = declToFnId.get(d)
+      if (fromDecl) return fromDecl
+      if (ts.isExportAssignment(d)) {
+        const wrapped = extractWrappedFnId(d.expression)
+        if (wrapped) return wrapped
+      }
+      if (ts.isVariableDeclaration(d) && d.initializer) {
+        const wrapped = extractWrappedFnId(d.initializer)
+        if (wrapped) return wrapped
+      }
+    }
+    return undefined
+  }
+
   // Resolve router mount prefixes (up to 4 passes for nested routers)
   for (let pass = 0; pass < 4; pass++) {
     for (const mount of rawMounts) {
@@ -757,8 +816,7 @@ export function extractGraph(appRootInput: string, fingerprint: string, scopeSub
       const fullPrefix = normalizeRoutePath(parentPrefix, mount.prefix)
 
       if (ts.isCallExpression(mount.targetExpr)) {
-        const calleeSym = unwrapSymbol(ts, checker, checker.getSymbolAtLocation(mount.targetExpr.expression))
-        const targetFnId = calleeSym ? symbolToFnId.get(calleeSym) : undefined
+        const targetFnId = resolveFnId(mount.targetExpr.expression)
         if (targetFnId) routerFactoryPrefix.set(targetFnId, fullPrefix)
       } else if (ts.isIdentifier(mount.targetExpr)) {
         const sym = unwrapSymbol(ts, checker, checker.getSymbolAtLocation(mount.targetExpr))
@@ -882,8 +940,7 @@ export function extractGraph(appRootInput: string, fingerprint: string, scopeSub
           handlerArgs.forEach((arg, idx) => {
             const isLast = idx === handlerArgs.length - 1
             if (ts.isIdentifier(arg)) {
-              const sym = unwrapSymbol(ts, checker, checker.getSymbolAtLocation(arg))
-              const fnId = sym ? symbolToFnId.get(sym) : undefined
+              const fnId = resolveFnId(arg)
               if (fnId) {
                 addEdge({
                   from: id,
@@ -895,8 +952,7 @@ export function extractGraph(appRootInput: string, fingerprint: string, scopeSub
                 })
               }
             } else if (ts.isCallExpression(arg)) {
-              const sym = unwrapSymbol(ts, checker, checker.getSymbolAtLocation(arg.expression))
-              const fnId = sym ? symbolToFnId.get(sym) : undefined
+              const fnId = resolveFnId(arg.expression)
               if (fnId) {
                 addEdge({
                   from: id,
@@ -940,8 +996,7 @@ export function extractGraph(appRootInput: string, fingerprint: string, scopeSub
     const emitFnReference = (targetNode: TS.Node, line: number) => {
       const owners = currentOwners()
       if (!owners.length) return
-      const sym = unwrapSymbol(ts, checker, checker.getSymbolAtLocation(targetNode))
-      const targetFnId = sym ? symbolToFnId.get(sym) : undefined
+      const targetFnId = resolveFnId(targetNode)
       if (!targetFnId) return
       for (const ownerId of owners) {
         if (ownerId === targetFnId) continue
@@ -985,6 +1040,14 @@ export function extractGraph(appRootInput: string, fingerprint: string, scopeSub
         ts.forEachChild(node, visitPass2)
         ownerStack.pop()
         return
+      }
+
+      // Mark `export default fnName` or `export default wrap(...)(fnName)` as exported
+      if (ts.isExportAssignment(node)) {
+        const fnId = extractWrappedFnId(node.expression)
+        if (fnId && nodes[fnId]?.kind === 'function') {
+          ;(nodes[fnId] as FunctionNode).exported = true
+        }
       }
 
       // Inspect CallExpressions for: (a) Prisma reads/writes, (b) Supertest/fetch HTTP calls, (c) function calls

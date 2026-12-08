@@ -264,7 +264,7 @@ function summarizeTableTouches(touches: TableTouch[]): { table: string; columns:
 export function formatList(
   graph: SourceSpecGraph,
   filter?: string,
-  options: { all?: boolean } = {},
+  options: { all?: boolean; match?: string } = {},
 ): { text: string; items: GraphNode[] } {
   const kindMap: Record<string, NodeKind> = {
     behavior: 'behavior',
@@ -284,25 +284,45 @@ export function formatList(
     throw new Error(`Unknown list kind "${filter}". Use: behaviors, endpoints, functions, tables, or tests.`)
   }
 
+  const matchLower = options.match?.toLowerCase()
   const allNodes = Object.values(graph.nodes)
   const filterNodes = (kind: NodeKind): GraphNode[] => {
     let list = allNodes.filter((n) => n.kind === kind)
     if (kind === 'function' && !options.all) {
       list = list.filter((n) => (n as FunctionNode).scope === 'application')
     }
+    if (matchLower) {
+      list = list.filter((n) => {
+        if (n.kind === 'behavior') {
+          return (
+            n.id.toLowerCase().includes(matchLower) ||
+            n.feature.toLowerCase().includes(matchLower) ||
+            n.scenario.toLowerCase().includes(matchLower)
+          )
+        }
+        return n.id.toLowerCase().includes(matchLower) || labelOf(n).toLowerCase().includes(matchLower)
+      })
+    }
     return list.sort((a, b) => a.id.localeCompare(b.id))
   }
 
+  // Bare `list` stays compact on large repos: omit functions & tests unless explicitly requested or filtered via --match.
   const sections: NodeKind[] = targetKind
     ? [targetKind]
-    : ['behavior', 'endpoint', 'table', 'function', 'test']
+    : matchLower
+      ? ['behavior', 'endpoint', 'table', 'function']
+      : ['behavior', 'table', 'endpoint']
 
   const lines: string[] = []
   lines.push(
     `SourceSpec Graph (${graph.stats.files} TS/JS files | ${graph.stats.behaviors} behaviors | ${graph.stats.endpoints} endpoints | ${graph.stats.tables} tables | ${graph.stats.functions} functions | ${graph.stats.tests} tests | ${graph.stats.edges} edges${graph.stats.hasRuntimeEdges ? ' | runtime-edges: loaded' : ''})`,
   )
+  if (!targetKind && !matchLower) {
+    lines.push('Tip: use `list <behaviors|tables|endpoints|functions|tests>` or `list --match <substring>` to filter.')
+  }
 
   const returnedItems: GraphNode[] = []
+  const maxPerSection = targetKind || options.all ? Infinity : 80
 
   for (const kind of sections) {
     const items = filterNodes(kind)
@@ -317,7 +337,8 @@ export function formatList(
       lines.push('  (none)')
       continue
     }
-    for (const item of items) {
+    const shown = items.slice(0, maxPerSection)
+    for (const item of shown) {
       if (item.kind === 'behavior') {
         lines.push(`  - ${item.id}  [${item.feature}] ${item.scenario}`)
       } else if (item.kind === 'endpoint') {
@@ -329,6 +350,9 @@ export function formatList(
       } else {
         lines.push(`  - ${item.id}  [${item.framework}] (L${item.line})`)
       }
+    }
+    if (items.length > shown.length) {
+      lines.push(`  ... +${items.length - shown.length} more (pass \`list ${kind}s\` or \`--match <query>\` to see them)`)
     }
   }
 

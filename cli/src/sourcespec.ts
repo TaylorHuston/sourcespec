@@ -9,13 +9,14 @@ const [command, ...rest] = process.argv.slice(2)
 const usage =
   'Usage:\n' +
   '  sourcespec inspect <target> [--app <path>] [--scope <dir>] [--json] [--no-cache]\n' +
-  '  sourcespec list [behaviors|endpoints|functions|tables|tests] [--app <path>] [--scope <dir>] [--all] [--json] [--no-cache]\n' +
+  '  sourcespec list [behaviors|endpoints|functions|tables|tests] [--app <path>] [--scope <dir>] [--match <query>] [--all] [--json] [--no-cache]\n' +
   '  sourcespec init [--app <path>] [--delivery] [--workflow] [--all-skills] [--skills-dir <dir>] [--force]\n' +
   '  sourcespec update [--app <path>] [--delivery] [--workflow] [--all-skills] [--skills-dir <dir>]\n'
 
 function parseGraphFlags(args: string[]) {
   let appPath: string | undefined
   let scope: string | undefined
+  let match: string | undefined
   let json = false
   let noCache = false
   let all = false
@@ -31,6 +32,10 @@ function parseGraphFlags(args: string[]) {
       const next = args[++i]
       if (!next) throw new Error('--scope requires a relative directory path (e.g. server)')
       scope = next
+    } else if (arg === '--match' || arg === '-m') {
+      const next = args[++i]
+      if (!next) throw new Error('--match requires a substring')
+      match = next
     } else if (arg === '--json') {
       json = true
     } else if (arg === '--no-cache') {
@@ -44,7 +49,7 @@ function parseGraphFlags(args: string[]) {
     }
   }
 
-  return { appRoot: resolveAppRoot(appPath), scope, json, noCache, all, positionals }
+  return { appRoot: resolveAppRoot(appPath), scope, match, json, noCache, all, positionals }
 }
 
 try {
@@ -55,10 +60,10 @@ try {
   } else if (command === 'update') {
     runUpdate(rest)
   } else if (command === 'list') {
-    const { appRoot, scope, json, noCache, all, positionals } = parseGraphFlags(rest)
+    const { appRoot, scope, match, json, noCache, all, positionals } = parseGraphFlags(rest)
     if (positionals.length > 1) throw new Error('list accepts at most one optional kind filter')
     const { graph, cacheHit } = loadOrBuildGraph(appRoot, { noCache, scope })
-    const result = formatList(graph, positionals[0], { all })
+    const result = formatList(graph, positionals[0], { all, match })
     if (json) {
       console.log(JSON.stringify({ cacheHit, stats: graph.stats, items: result.items }, null, 2))
     } else {
