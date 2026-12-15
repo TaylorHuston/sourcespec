@@ -20,9 +20,9 @@ If the repository does not yet have an executable Gherkin runner when implementi
 
 1. Check the repository's language, runtime, package manager, and existing test/dev setup (`AGENTS.md`, `.sourcespec/README.md`, `package.json`, etc.).
 2. Install and wire the idiomatic Gherkin runner for that stack (for example, `@cucumber/cucumber` for Node/TypeScript, `behave` for Python, `godog` for Go), adding a single clear command to run the suite (such as `npm run bdd`).
-3. Keep step definitions and test-harness support (HTTP client, browser driver, disposable test database/fixtures) cleanly separated from `.feature` files (for example, `features/step_definitions/` and `features/support/`).
+3. Keep step definitions and test-harness support (HTTP client, browser driver, disposable test database/fixtures) cleanly separated from `.feature` files (for example, `features/step_definitions/` and `features/support/`). Keep each `.feature` file self-contained (independent of execution order or leftover state from other `.feature` files) and allow passing a specific `.feature` path to the BDD command for fast targeted runs.
 4. Prefer driving the real application boundary (HTTP API, CLI, or UI) against disposable test state rather than mocking core domain logic.
-5. **Runtime HTTP bridge for browser BDD (recommended):** When scenarios drive the app through a real browser (e.g., Playwright), attach a lightweight `page.on("request", ...)` recorder in Cucumber's `Before`/`After`/`AfterAll` hooks that writes observed same-origin API requests per scenario into `.sourcespec/cache/runtime-edges.json` (`{ version: 1, scenarios: [{ feature, scenario, requests: [{ method, path }] }] }`). That lets `sourcespec inspect` deterministically trace browser scenarios into server endpoints, functions, and tables with zero manual mappings.
+5. **Runtime HTTP bridge for browser BDD (recommended):** When scenarios drive the app through a real browser (e.g., Playwright), attach a lightweight `page.on("request", ...)` recorder in Cucumber's `Before`/`After`/`AfterAll` hooks that records observed same-origin API requests per scenario into `.sourcespec/cache/runtime-edges.json` (`{ version: 1, scenarios: [{ feature, scenario, requests: [{ method, path }] }] }`). Merge updates by feature rather than overwriting unrelated features so targeted `.feature` runs don't drop previously captured edges. That lets `sourcespec inspect` deterministically trace browser scenarios into server endpoints, functions, and tables with zero manual mappings.
 
 ## Authoring and updating `.feature` files
 
@@ -40,7 +40,7 @@ If the repository does not yet have an executable Gherkin runner when implementi
 
 ## Verify
 
-1. Run the repository's BDD suite and confirm all relevant scenarios pass (and report any skipped or unrun checks honestly).
+1. During active iteration, run the new and directly affected `.feature` files for fast feedback; run the full BDD suite before handoff when practical, or rely on `sspc-change-close` / CI to run the full regression sweep before merging. Report explicitly which scope ran and any skipped or unrun checks.
 2. Run the repository's existing unit/integration tests and typecheck/lint checks.
 3. No committed YAML catalog refresh is required; `sourcespec inspect` automatically updates `.sourcespec/cache/graph.json` (and reads `.sourcespec/cache/runtime-edges.json` when captured).
 4. Note honestly what passing scenarios prove (the exercised examples, not exhaustive proof of all paths).

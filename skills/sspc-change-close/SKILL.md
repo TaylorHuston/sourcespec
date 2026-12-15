@@ -30,7 +30,7 @@ Before closing an implemented Change, confirm:
 1. **Concern 1 (Behaviors & Scenario-Diff Audit):**
    - Every approved **Add / Modify / Remove / Preserve** delta in `change.md` is reflected in the app's current-state behavioral baseline (`features/*.feature` or declared behavioral spec).
    - **Mandatory regression audit:** Inspect `git diff` on existing `features/*.feature` files and existing test assertions against the approved Change delta. If any previously existing scenario, step, or assertion was weakened, narrowed, or deleted without explicit authorization in the approved Change's **Modify** or **Remove** sections, **block closeout and surface the exact diff to the human** before archiving.
-   - Fresh BDD, unit/integration tests, typecheck, and lint pass (or any environment limit is explicitly reported and accepted).
+   - Fresh **full** BDD suite (not only targeted `.feature` runs — or an explicit passing CI full-suite run when CI owns full E2E verification), unit/integration tests, typecheck, and lint pass (or any environment limit is explicitly reported and accepted).
 2. **Decisions (ADR check):**
    - Briefly check whether any consequential architectural, schema, or security tradeoff was made during implementation; if so, note it as a candidate for [sspc-adr](../sspc-adr/SKILL.md) (do not force ADRs for routine changes).
 3. **Working tree sanity:**
