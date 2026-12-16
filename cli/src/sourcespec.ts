@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { loadOrBuildGraph } from './graph/cache.js'
 import { resolveAppRoot } from './graph/extract-ts.js'
-import { formatList, inspectTarget } from './graph/query.js'
+import { formatList, impactTarget, inspectTarget } from './graph/query.js'
 import { runInit, runUpdate } from './init.js'
 
 const [command, ...rest] = process.argv.slice(2)
@@ -9,6 +9,7 @@ const [command, ...rest] = process.argv.slice(2)
 const usage =
   'Usage:\n' +
   '  sourcespec inspect <target> [--app <path>] [--scope <dir>] [--json] [--no-cache]\n' +
+  '  sourcespec impact <target> [--app <path>] [--scope <dir>] [--all] [--json] [--no-cache]\n' +
   '  sourcespec list [behaviors|endpoints|functions|tables|tests] [--app <path>] [--scope <dir>] [--match <query>] [--all] [--json] [--no-cache]\n' +
   '  sourcespec init [--app <path>] [--delivery] [--workflow] [--all-skills] [--skills-dir <dir>] [--force]\n' +
   '  sourcespec update [--app <path>] [--delivery] [--workflow] [--all-skills] [--skills-dir <dir>]\n'
@@ -78,6 +79,22 @@ try {
       const target = positionals.join(' ')
       const { graph, cacheHit } = loadOrBuildGraph(appRoot, { noCache, scope })
       const result = inspectTarget(graph, target)
+      if (json) {
+        console.log(JSON.stringify({ cacheHit, ...result, text: undefined }, null, 2))
+      } else {
+        console.log(result.text)
+      }
+      if (result.matchedKind === 'not-found') process.exitCode = 1
+    }
+  } else if (command === 'impact') {
+    const { appRoot, scope, json, noCache, all, positionals } = parseGraphFlags(rest)
+    if (!positionals.length) {
+      console.error('impact requires a target (function, endpoint, table, or table.column)\n\n' + usage)
+      process.exitCode = 2
+    } else {
+      const target = positionals.join(' ')
+      const { graph, cacheHit } = loadOrBuildGraph(appRoot, { noCache, scope })
+      const result = impactTarget(graph, target, { all })
       if (json) {
         console.log(JSON.stringify({ cacheHit, ...result, text: undefined }, null, 2))
       } else {

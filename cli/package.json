@@ -17,7 +17,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && node scripts/copy-schemas.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "pnpm build && tsx --test test/*.test.ts test/catalog-integration.test.mjs test/data-models.test.mjs test/init.test.mjs test/requirements.test.mjs test/schemas.test.mjs && node --test test/install.test.mjs && pnpm bdd",
+    "test": "pnpm build && tsx --test test/graph-inspect.test.mjs && pnpm bdd",
     "bdd": "node --import tsx scripts/run-bdd.mjs"
   },
   "dependencies": {

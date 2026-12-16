@@ -1,10 +1,11 @@
 import { loadConfiguration, runCucumber } from '@cucumber/cucumber/api'
 
+const featureArgs = process.argv.slice(2).filter((arg) => !arg.startsWith('-'))
 const environment = { env: {} } // Do not publish fixture reports.
 const { runConfiguration } = await loadConfiguration({
   file: false,
   provided: {
-    paths: ['features/**/*.feature'],
+    paths: featureArgs.length ? featureArgs : ['features/**/*.feature'],
     import: ['test/bdd/*.steps.ts'],
     format: ['progress'],
     strict: true,

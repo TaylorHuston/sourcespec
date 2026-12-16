@@ -603,6 +603,7 @@ function renderFunction(
     for (const b of behaviors) {
       lines.push(`  - [${b.provenance.join(', ')}] ${labelOf(b.node)}`)
     }
+    lines.push(`  Tip: run \`sourcespec impact ${fn.name}\` for a Rule-grouped recheck list.`)
   }
 
   return {
@@ -780,6 +781,10 @@ function renderTableOrColumn(
     for (const [id, prov] of [...behaviors.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
       lines.push(`  - [behavior, ${[...prov].join(', ')}] ${labelOf(graph.nodes[id])}`)
     }
+    if (behaviors.size) {
+      const impactRef = column ? `${table.name}.${column}` : table.name
+      lines.push(`  Tip: run \`sourcespec impact ${impactRef}\` for a Rule-grouped recheck list.`)
+    }
     const testLines = [...tests.entries()]
       .sort((a, b) => a[0].localeCompare(b[0]))
       .map(([id, prov]) => {
@@ -909,6 +914,7 @@ function renderEndpoint(
     for (const [bId, prov] of [...allBehaviors.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
       lines.push(`  - [${[...prov].join(', ')}] ${labelOf(graph.nodes[bId])}`)
     }
+    lines.push(`  Tip: run \`sourcespec impact "${ep.method} ${ep.path}"\` for a Rule-grouped recheck list.`)
   }
 
   return {
@@ -1255,6 +1261,421 @@ function renderTest(
       functions: [...downstream.functions.entries()].map(([id, depth]) => ({ id, depth })),
       writes: writesSummary,
       reads: readsSummary,
+    },
+    text: lines.join('\n'),
+  }
+}
+
+interface ImpactEvidencePath {
+  behaviorId: string
+  endpointId?: string
+  isHub: boolean
+  provenance: string
+  columnBasis?: 'explicit' | 'full-row'
+  summary: string
+}
+
+interface ImpactRuleGroup {
+  featureFile: string
+  feature: string
+  rule: string
+  scenarios: { id: string; scenario: string; line: number }[]
+  evidence: string[]
+  provenance: string[]
+  columnBasis?: ('explicit' | 'full-row')[]
+}
+
+function shortNodeName(graph: SourceSpecGraph, id: string): string {
+  const n = graph.nodes[id]
+  if (!n) return id
+  switch (n.kind) {
+    case 'function':
+      return `${n.file}#${n.name}`
+    case 'endpoint':
+      return `${n.method} ${n.path}`
+    case 'table':
+      return n.name
+    case 'test':
+      return n.name
+    case 'behavior':
+      return `[${n.feature}] ${n.scenario}`
+  }
+}
+
+export function impactTarget(
+  graph: SourceSpecGraph,
+  rawQuery: string,
+  options: { all?: boolean } = {},
+): InspectResult {
+  const resolved = resolveTarget(graph, rawQuery)
+  if (resolved.kind === 'not-found') {
+    return {
+      query: rawQuery,
+      matchedKind: 'not-found',
+      text: `No node matched "${rawQuery}". Run \`sourcespec list\` to see available functions, endpoints, and tables.`,
+    }
+  }
+  if (resolved.kind === 'ambiguous') {
+    const lines = [
+      `Multiple nodes matched "${rawQuery}". Be more specific using one of these IDs:`,
+      ...resolved.matches.slice(0, 20).map((m) => `  - ${m.id}  (${labelOf(m)})`),
+    ]
+    if (resolved.matches.length > 20) lines.push(`  ... +${resolved.matches.length - 20} more`)
+    return {
+      query: rawQuery,
+      matchedKind: 'ambiguous',
+      matches: resolved.matches,
+      text: lines.join('\n'),
+    }
+  }
+  if (resolved.kind === 'feature') {
+    return {
+      query: resolved.file,
+      matchedKind: 'feature',
+      feature: resolved.file,
+      text: `"${rawQuery}" resolved to feature "${resolved.file}". \`sourcespec impact\` traces code -> rules; use \`sourcespec inspect ${resolved.file}\` to trace behavior -> code.`,
+    }
+  }
+  if (resolved.kind === 'node' && (resolved.node.kind === 'behavior' || resolved.node.kind === 'test')) {
+    const label = resolved.node.kind === 'behavior' ? 'behavior' : 'test'
+    return {
+      query: resolved.node.id,
+      matchedKind: resolved.node.kind,
+      node: resolved.node,
+      text: `"${rawQuery}" resolved to ${label} "${resolved.node.id}". \`sourcespec impact\` traces functions, endpoints, tables, or columns -> candidate user-facing rules; use \`sourcespec inspect ${resolved.node.id}\` instead.`,
+    }
+  }
+
+  const { out, inc } = buildAdjacency(graph)
+  const specificity = computeEndpointSpecificity(graph, out)
+
+  let targetQuery = rawQuery
+  let targetHeading = rawQuery
+  let matchedKind: 'function' | 'endpoint' | 'table' | 'column' = 'function'
+  let targetNode: GraphNode
+  let columnName: string | undefined
+  let tableName: string | undefined
+
+  // Entry code/endpoint anchors with optional column touch basis
+  const entryAnchors: { id: string; prefix: string[]; columnBasis?: 'explicit' | 'full-row' }[] = []
+
+  if (resolved.kind === 'column') {
+    matchedKind = 'column'
+    targetNode = resolved.table
+    tableName = resolved.table.name
+    columnName = resolved.column
+    targetQuery = `table:${resolved.table.name}.${resolved.column}`
+    targetHeading = `${resolved.table.name}.${resolved.column} (${resolved.table.file}:L${resolved.table.line})`
+
+    const incomingEdges = inc.get(resolved.table.id) ?? []
+    const explicitOwners = new Set<string>()
+    const fullRowOwners = new Set<string>()
+    for (const e of incomingEdges) {
+      if (e.kind !== 'reads' && e.kind !== 'writes') continue
+      if (e.columns?.includes(resolved.column)) explicitOwners.add(e.from)
+      else if (e.kind === 'reads' && e.fullRow) fullRowOwners.add(e.from)
+    }
+    for (const ownerId of explicitOwners) {
+      entryAnchors.push({
+        id: ownerId,
+        prefix: [`${resolved.table.name}.${resolved.column} [explicit]`],
+        columnBasis: 'explicit',
+      })
+    }
+    for (const ownerId of fullRowOwners) {
+      if (explicitOwners.has(ownerId)) continue
+      entryAnchors.push({
+        id: ownerId,
+        prefix: [`${resolved.table.name}.${resolved.column} [full-row read on ${resolved.table.name}]`],
+        columnBasis: 'full-row',
+      })
+    }
+  } else if (resolved.node.kind === 'table') {
+    matchedKind = 'table'
+    targetNode = resolved.node
+    tableName = resolved.node.name
+    targetQuery = resolved.node.id
+    targetHeading = `${resolved.node.name} (${resolved.node.file}:L${resolved.node.line})`
+    const owners = new Set<string>()
+    for (const e of inc.get(resolved.node.id) ?? []) {
+      if (e.kind === 'reads' || e.kind === 'writes') owners.add(e.from)
+    }
+    for (const ownerId of owners) {
+      entryAnchors.push({ id: ownerId, prefix: [resolved.node.name] })
+    }
+  } else if (resolved.node.kind === 'endpoint') {
+    matchedKind = 'endpoint'
+    targetNode = resolved.node
+    targetQuery = resolved.node.id
+    targetHeading = `${resolved.node.method} ${resolved.node.path} (${resolved.node.file}:L${resolved.node.line})`
+    entryAnchors.push({ id: resolved.node.id, prefix: [] })
+  } else {
+    const fnNode = resolved.node as FunctionNode
+    matchedKind = 'function'
+    targetNode = fnNode
+    targetQuery = fnNode.id
+    targetHeading = `${fnNode.name} (${fnNode.file}:L${fnNode.line})`
+    entryAnchors.push({ id: fnNode.id, prefix: [] })
+  }
+
+  // Collect all upstream evidence paths to BehaviorNodes (keeping specific and hub paths distinct)
+  const evidenceByBehavior = new Map<string, ImpactEvidencePath[]>()
+
+  const pushEvidence = (ev: ImpactEvidencePath) => {
+    let list = evidenceByBehavior.get(ev.behaviorId)
+    if (!list) {
+      list = []
+      evidenceByBehavior.set(ev.behaviorId, list)
+    }
+    if (!list.some((existing) => existing.summary === ev.summary)) {
+      list.push(ev)
+    }
+  }
+
+  for (const anchor of entryAnchors) {
+    // Walk upstream static call/handler/middleware edges to find every reachable endpoint or direct step
+    const visited = new Map<string, string[]>() // nodeId -> chain from anchor to nodeId
+    const queue: { id: string; chain: string[]; depth: number }[] = [
+      { id: anchor.id, chain: [...anchor.prefix, shortNodeName(graph, anchor.id)], depth: 0 },
+    ]
+    visited.set(anchor.id, queue[0].chain)
+
+    while (queue.length) {
+      const cur = queue.shift()!
+      const curNode = graph.nodes[cur.id]
+
+      // If this node is an endpoint, attach all behaviors exercising it (runtime HTTP or static step)
+      if (curNode?.kind === 'endpoint') {
+        const isHub = specificity.isShared(curNode.id)
+        const chainText = cur.chain.join(' <- ')
+        for (const e of inc.get(curNode.id) ?? []) {
+          if (e.kind === 'verifies' && graph.nodes[e.from]?.kind === 'behavior') {
+            pushEvidence({
+              behaviorId: e.from,
+              endpointId: curNode.id,
+              isHub,
+              provenance: e.provenance,
+              columnBasis: anchor.columnBasis,
+              summary: `${chainText} [static] <- exercised during scenario [${e.provenance}]`,
+            })
+          } else if ((e.kind === 'tests' || e.kind === 'calls') && graph.nodes[e.from]?.kind === 'test') {
+            // Check if a Cucumber step links to this test/step node
+            for (const stepEdge of inc.get(e.from) ?? []) {
+              if (stepEdge.kind === 'matches-step' && graph.nodes[stepEdge.from]?.kind === 'behavior') {
+                pushEvidence({
+                  behaviorId: stepEdge.from,
+                  endpointId: curNode.id,
+                  isHub,
+                  provenance: `${e.provenance}, gherkin-match`,
+                  columnBasis: anchor.columnBasis,
+                  summary: `${chainText} [static] <- step calls endpoint [${e.provenance}, gherkin-match]`,
+                })
+              }
+            }
+          }
+        }
+      }
+
+      // Also handle Cucumber step directly calling a function (no HTTP endpoint)
+      if (curNode?.kind === 'test' && curNode.framework === 'cucumber-step') {
+        const chainText = cur.chain.join(' <- ')
+        for (const stepEdge of inc.get(curNode.id) ?? []) {
+          if (stepEdge.kind === 'matches-step' && graph.nodes[stepEdge.from]?.kind === 'behavior') {
+            pushEvidence({
+              behaviorId: stepEdge.from,
+              isHub: false,
+              provenance: 'gherkin-match',
+              columnBasis: anchor.columnBasis,
+              summary: `${chainText} <- matched step [gherkin-match]`,
+            })
+          }
+        }
+      }
+
+      if (cur.depth >= 8) continue
+      // Stop walking upstream once we hit an endpoint or cucumber-step (their behavior links are already collected above).
+      if (curNode?.kind === 'endpoint' || (curNode?.kind === 'test' && curNode.framework === 'cucumber-step')) {
+        continue
+      }
+      for (const edge of inc.get(cur.id) ?? []) {
+        if (
+          edge.kind !== 'calls' &&
+          edge.kind !== 'handles' &&
+          edge.kind !== 'middleware' &&
+          edge.kind !== 'tests'
+        ) {
+          continue
+        }
+        const nextId = edge.from
+        if (visited.has(nextId)) continue
+        const nextChain = [...cur.chain, shortNodeName(graph, nextId)]
+        visited.set(nextId, nextChain)
+        queue.push({ id: nextId, chain: nextChain, depth: cur.depth + 1 })
+      }
+    }
+  }
+
+  // Runtime-edges warning banner (non-fatal)
+  let warning: string | undefined
+  if (graph.stats.behaviors > 0) {
+    if (!graph.stats.hasRuntimeEdges) {
+      warning =
+        'Warning: .sourcespec/cache/runtime-edges.json is missing — browser-only paths will not appear until BDD runs with runtime-edges capture.'
+    } else if (graph.stats.runtimeEdgesStale) {
+      warning = `Warning: .sourcespec/cache/runtime-edges.json is older than ${graph.stats.runtimeEdgesStale.newestFeatureFile} — browser-only paths may be stale.`
+    }
+  }
+
+  // Partition behaviors into inline vs hub-only (unless --all is set)
+  const inlineBehaviors: { node: BehaviorNode; paths: ImpactEvidencePath[] }[] = []
+  const hubOnlyByEndpoint = new Map<string, { endpoint: EndpointNode; scenarios: Set<string>; features: Set<string> }>()
+  const allRecheckFeatures = new Set<string>()
+
+  for (const [bId, paths] of evidenceByBehavior.entries()) {
+    const bNode = graph.nodes[bId]
+    if (!bNode || bNode.kind !== 'behavior') continue
+    allRecheckFeatures.add(bNode.file)
+
+    const specificPaths = paths.filter((p) => !p.isHub)
+    if (options.all || specificPaths.length > 0) {
+      inlineBehaviors.push({
+        node: bNode,
+        paths: options.all ? paths : specificPaths,
+      })
+    } else {
+      for (const p of paths) {
+        if (!p.endpointId) continue
+        const epNode = graph.nodes[p.endpointId]
+        if (!epNode || epNode.kind !== 'endpoint') continue
+        let entry = hubOnlyByEndpoint.get(epNode.id)
+        if (!entry) {
+          entry = { endpoint: epNode, scenarios: new Set(), features: new Set() }
+          hubOnlyByEndpoint.set(epNode.id, entry)
+        }
+        entry.scenarios.add(bNode.id)
+        entry.features.add(bNode.file)
+      }
+    }
+  }
+
+  // Group inline behaviors by featureFile -> Rule (deterministic alphabetical order; never ranking writes above reads)
+  const ruleMap = new Map<string, ImpactRuleGroup>()
+  for (const { node: bNode, paths } of inlineBehaviors) {
+    const ruleName = bNode.rule?.trim() || '(Ungrouped scenarios)'
+    const key = `${bNode.file}::${ruleName}`
+    let group = ruleMap.get(key)
+    if (!group) {
+      group = {
+        featureFile: bNode.file,
+        feature: bNode.feature,
+        rule: ruleName,
+        scenarios: [],
+        evidence: [],
+        provenance: [],
+        ...(columnName ? { columnBasis: [] } : {}),
+      }
+      ruleMap.set(key, group)
+    }
+    group.scenarios.push({ id: bNode.id, scenario: bNode.scenario, line: bNode.line })
+    for (const p of paths) {
+      if (!group.evidence.includes(p.summary)) group.evidence.push(p.summary)
+      if (!group.provenance.includes(p.provenance)) group.provenance.push(p.provenance)
+      if (p.columnBasis && group.columnBasis && !group.columnBasis.includes(p.columnBasis)) {
+        group.columnBasis.push(p.columnBasis)
+      }
+    }
+  }
+
+  const ruleGroups = [...ruleMap.values()].sort(
+    (a, b) => a.featureFile.localeCompare(b.featureFile) || a.rule.localeCompare(b.rule),
+  )
+  for (const g of ruleGroups) {
+    g.scenarios.sort((a, b) => a.line - b.line || a.scenario.localeCompare(b.scenario))
+    g.evidence.sort()
+    g.provenance.sort()
+  }
+
+  const hubSummaries = [...hubOnlyByEndpoint.values()]
+    .map((h) => ({
+      endpointId: h.endpoint.id,
+      endpoint: `${h.endpoint.method} ${h.endpoint.path}`,
+      scenarioCount: h.scenarios.size,
+      totalEndpointHits: specificity.hitCount(h.endpoint.id),
+      totalScenarios: specificity.totalScenarios,
+      features: [...h.features].sort(),
+    }))
+    .sort((a, b) => a.endpoint.localeCompare(b.endpoint))
+
+  const recheckFeatures = [...allRecheckFeatures].sort()
+  const inlineFeatureFiles = [...new Set(ruleGroups.map((g) => g.featureFile))].sort()
+  const totalInlineScenarios = ruleGroups.reduce((sum, g) => sum + g.scenarios.length, 0)
+
+  const lines: string[] = []
+  lines.push(`# Impact: ${targetHeading}`)
+  if (warning) lines.push(warning)
+
+  const summaryParts = [
+    `${ruleGroups.length} candidate Rule${ruleGroups.length === 1 ? '' : 's'} across ${inlineFeatureFiles.length} feature file${inlineFeatureFiles.length === 1 ? '' : 's'} (${totalInlineScenarios} scenario${totalInlineScenarios === 1 ? '' : 's'})`,
+  ]
+  if (hubSummaries.length) {
+    const uniqueHubScenarios = new Set<string>()
+    for (const h of hubOnlyByEndpoint.values()) {
+      for (const sId of h.scenarios) uniqueHubScenarios.add(sId)
+    }
+    summaryParts.push(
+      `+${uniqueHubScenarios.size} hub-only scenario${uniqueHubScenarios.size === 1 ? '' : 's'} across ${hubSummaries.length} shared/hub endpoint${hubSummaries.length === 1 ? '' : 's'}`,
+    )
+  }
+  lines.push(summaryParts.join(' | '))
+
+  if (!ruleGroups.length && !hubSummaries.length) {
+    lines.push('', 'No mapped user-facing Rules reached this target. (Note: no mapped path does not prove code is unused or untested.)')
+  } else if (ruleGroups.length) {
+    let idx = 0
+    for (const file of inlineFeatureFiles) {
+      idx += 1
+      lines.push('', `${idx}. ${file}`)
+      for (const g of ruleGroups.filter((r) => r.featureFile === file)) {
+        const scLabel = `${g.scenarios.length} scenario${g.scenarios.length === 1 ? '' : 's'}`
+        lines.push(`   - Rule: ${g.rule} (${scLabel})`)
+        for (const ev of g.evidence.slice(0, 4)) {
+          lines.push(`     Why: ${ev}`)
+        }
+        if (g.evidence.length > 4) {
+          lines.push(`     ... +${g.evidence.length - 4} more evidence paths`)
+        }
+      }
+    }
+  }
+
+  if (hubSummaries.length) {
+    lines.push('', '## Also reached via shared/hub endpoints (pass --all to expand)')
+    for (const h of hubSummaries) {
+      lines.push(
+        `  - ${h.endpoint}  (${h.scenarioCount} hub-only scenario${h.scenarioCount === 1 ? '' : 's'}; endpoint hit by ${h.totalEndpointHits}/${h.totalScenarios} scenarios) — ${h.features.join(', ')}`,
+      )
+    }
+  }
+
+  if (recheckFeatures.length) {
+    lines.push('', 'Recheck features:')
+    for (const f of recheckFeatures) {
+      lines.push(`  ${f}`)
+    }
+  }
+
+  return {
+    query: targetQuery,
+    matchedKind,
+    node: targetNode,
+    ...(columnName ? { column: columnName } : {}),
+    data: {
+      ...(tableName ? { table: tableName } : {}),
+      ...(columnName ? { column: columnName } : {}),
+      ...(warning ? { warning } : {}),
+      rules: ruleGroups,
+      hubEndpoints: hubSummaries,
+      recheckFeatures,
     },
     text: lines.join('\n'),
   }

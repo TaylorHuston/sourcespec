@@ -129,6 +129,12 @@ export interface RuntimeEdgeFile {
   }[]
 }
 
+export interface RuntimeEdgesStaleInfo {
+  runtimeEdgesMtimeMs: number
+  newestFeatureFile: string
+  newestFeatureMtimeMs: number
+}
+
 export interface GraphStats {
   files: number
   functions: number
@@ -138,6 +144,7 @@ export interface GraphStats {
   behaviors: number
   edges: number
   hasRuntimeEdges: boolean
+  runtimeEdgesStale?: RuntimeEdgesStaleInfo
 }
 
 export interface SourceSpecGraph {

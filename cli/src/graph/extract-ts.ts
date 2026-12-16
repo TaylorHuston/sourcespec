@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import skillTs from 'typescript'
@@ -1288,12 +1288,34 @@ export function extractGraph(appRootInput: string, fingerprint: string, scopeSub
 
   // 7. Optional runtime HTTP bridge (.sourcespec/cache/runtime-edges.json)
   let hasRuntimeEdges = false
+  let runtimeEdgesStale: { runtimeEdgesMtimeMs: number; newestFeatureFile: string; newestFeatureMtimeMs: number } | undefined
   const runtimeEdgesPath = join(appRoot, '.sourcespec/cache/runtime-edges.json')
   if (existsSync(runtimeEdgesPath)) {
     try {
       const runtimeData = JSON.parse(readFileSync(runtimeEdgesPath, 'utf8')) as RuntimeEdgeFile
       if (Array.isArray(runtimeData?.scenarios)) {
         hasRuntimeEdges = true
+        const runtimeMtimeMs = statSync(runtimeEdgesPath).mtimeMs
+        let newestFeatureFile = ''
+        let newestFeatureMtimeMs = 0
+        for (const featureRel of new Set(behaviors.map((b) => b.file))) {
+          try {
+            const mtimeMs = statSync(join(appRoot, featureRel)).mtimeMs
+            if (mtimeMs > newestFeatureMtimeMs) {
+              newestFeatureMtimeMs = mtimeMs
+              newestFeatureFile = featureRel
+            }
+          } catch {
+            // Skip unreadable feature file
+          }
+        }
+        if (newestFeatureFile && newestFeatureMtimeMs > runtimeMtimeMs) {
+          runtimeEdgesStale = {
+            runtimeEdgesMtimeMs: runtimeMtimeMs,
+            newestFeatureFile,
+            newestFeatureMtimeMs,
+          }
+        }
         for (const rec of runtimeData.scenarios) {
           const normFeature = rec.feature.replaceAll('\\', '/').replace(/^\.\//, '')
           const behavior = behaviors.find(
@@ -1338,6 +1360,7 @@ export function extractGraph(appRootInput: string, fingerprint: string, scopeSub
       behaviors: allNodes.filter((n) => n.kind === 'behavior').length,
       edges: edges.length,
       hasRuntimeEdges,
+      ...(runtimeEdgesStale ? { runtimeEdgesStale } : {}),
     },
     nodes,
     edges,
