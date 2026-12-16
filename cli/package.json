@@ -21,6 +21,9 @@
     "bdd": "node --import tsx scripts/run-bdd.mjs"
   },
   "dependencies": {
+    "@cucumber/cucumber-expressions": "20.1.0",
+    "@cucumber/gherkin": "42.0.1",
+    "@cucumber/messages": "34.2.1",
     "ajv": "^8.17.1",
     "typescript": "~6.0.3",
     "yaml": "^2.8.2"

@@ -538,7 +538,7 @@ function renderFunction(
 
   lines.push('', '## Called by (direct, static)')
   if (!directCallers.length) {
-    lines.push('  (none — 0 static app callers found; check if entrypoint, exported API, or unused)')
+    lines.push('  (none — 0 static app callers found; no mapped static caller does not prove code is unused)')
   } else {
     for (const { edge, node } of directCallers) {
       lines.push(`  - ${node.id}  [${edge.kind}, ${edge.provenance}] at ${edge.file}:L${edge.line}`)
@@ -894,7 +894,7 @@ function renderEndpoint(
     }
   }
 
-  lines.push('', `## Verifying tests (${directTests.length})`)
+  lines.push('', `## Mapped tests (${directTests.length})`)
   if (!directTests.length) lines.push('  (none statically linked)')
   else {
     appendCappedTestLines(

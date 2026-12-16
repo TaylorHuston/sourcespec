@@ -8,6 +8,15 @@ importers:
 
   .:
     dependencies:
+      '@cucumber/cucumber-expressions':
+        specifier: 20.1.0
+        version: 20.1.0
+      '@cucumber/gherkin':
+        specifier: 42.0.1
+        version: 42.0.1
+      '@cucumber/messages':
+        specifier: 34.2.1
+        version: 34.2.1
       ajv:
         specifier: ^8.17.1
         version: 8.20.0

@@ -1,5 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import {
+  CucumberExpression,
+  type Expression,
+  ParameterTypeRegistry,
+  RegularExpression,
+} from '@cucumber/cucumber-expressions'
+import { AstBuilder, compile, GherkinClassicTokenMatcher, Parser } from '@cucumber/gherkin'
+import { IdGenerator, type Feature, type Scenario, type Step } from '@cucumber/messages'
 import type { BehaviorNode, BehaviorStep, GraphEdge, TestNode } from './types.js'
 
 const IGNORED_DIRS = new Set([
@@ -31,11 +39,54 @@ function findFeatureFiles(root: string, dir = root): string[] {
 }
 
 function slug(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize('NFKC')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '') || 'scenario'
+  return (
+    text
+      .toLowerCase()
+      .normalize('NFKC')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'scenario'
+  )
+}
+
+function normalizeKeyword(raw: string, fallback: string): string {
+  const kw = raw.trim()
+  if (kw === 'Given' || kw === 'When' || kw === 'Then') return kw
+  return fallback
+}
+
+function indexFeatureAst(feature: Feature) {
+  const scenarioMeta = new Map<string, { scenario: Scenario; rule?: string }>()
+  const stepMeta = new Map<string, { line: number; keyword: string }>()
+
+  const recordSteps = (steps: readonly Step[]) => {
+    let lastKw = 'Given'
+    for (const s of steps) {
+      const kw = normalizeKeyword(s.keyword, lastKw)
+      lastKw = kw
+      stepMeta.set(s.id, { line: s.location.line, keyword: kw })
+    }
+  }
+
+  for (const child of feature.children) {
+    if (child.background) {
+      recordSteps(child.background.steps)
+    } else if (child.scenario) {
+      scenarioMeta.set(child.scenario.id, { scenario: child.scenario })
+      recordSteps(child.scenario.steps)
+    } else if (child.rule) {
+      const ruleName = child.rule.name.trim() || undefined
+      for (const rChild of child.rule.children) {
+        if (rChild.background) {
+          recordSteps(rChild.background.steps)
+        } else if (rChild.scenario) {
+          scenarioMeta.set(rChild.scenario.id, { scenario: rChild.scenario, rule: ruleName })
+          recordSteps(rChild.scenario.steps)
+        }
+      }
+    }
+  }
+
+  return { scenarioMeta, stepMeta }
 }
 
 export function extractGherkinBehaviors(appRoot: string): BehaviorNode[] {
@@ -44,207 +95,135 @@ export function extractGherkinBehaviors(appRoot: string): BehaviorNode[] {
 
   for (const filePath of files) {
     const relFile = relative(appRoot, filePath).replaceAll('\\', '/')
-    const lines = readFileSync(filePath, 'utf8').split(/\r?\n/)
+    const source = readFileSync(filePath, 'utf8')
+    const newId = IdGenerator.incrementing()
 
-    let featureName = relFile
-    let featureTags: string[] = []
-    let currentRule: string | undefined
-    let ruleTags: string[] = []
-    let pendingTags: string[] = []
-    let backgroundSteps: BehaviorStep[] = []
-    let inBackground = false
-    let currentScenario: BehaviorNode | null = null
-    let lastStepKeyword = 'Given'
+    let gherkinDoc
+    try {
+      const parser = new Parser(new AstBuilder(newId), new GherkinClassicTokenMatcher())
+      gherkinDoc = parser.parse(source)
+    } catch {
+      // Skip syntactically invalid .feature files without crashing graph extraction
+      continue
+    }
+
+    const feature = gherkinDoc.feature
+    if (!feature) continue
+
+    const featureName = feature.name.trim() || relFile
+    const { scenarioMeta, stepMeta } = indexFeatureAst(feature)
+    const pickles = compile(gherkinDoc, relFile, newId)
+
+    // Group compiled pickles back to their owning Scenario / Scenario Outline AST node
+    const picklesByScenario = new Map<string, Array<(typeof pickles)[number]>>()
+    for (const pickle of pickles) {
+      const ownerId = pickle.astNodeIds[0]
+      if (!ownerId) continue
+      let list = picklesByScenario.get(ownerId)
+      if (!list) {
+        list = []
+        picklesByScenario.set(ownerId, list)
+      }
+      list.push(pickle)
+    }
+
     const usedIds = new Set<string>()
-
-    const flushScenario = () => {
-      if (currentScenario) {
-        behaviors.push(currentScenario)
-        currentScenario = null
+    for (const [scenarioId, { scenario, rule }] of scenarioMeta.entries()) {
+      const scenarioName = scenario.name.trim() || `Line ${scenario.location.line}`
+      const baseId = `behavior:${relFile}#${slug(scenarioName)}`
+      let id = baseId
+      let n = 2
+      while (usedIds.has(id)) {
+        id = `${baseId}-${n++}`
       }
-    }
+      usedIds.add(id)
 
-    for (let i = 0; i < lines.length; i++) {
-      const trimmed = lines[i].trim()
-      const lineNo = i + 1
-      if (!trimmed || trimmed.startsWith('#')) continue
+      const ownedPickles = picklesByScenario.get(scenarioId) ?? []
+      const tagSet = new Set<string>()
+      const steps: BehaviorStep[] = []
+      const seenStepKeys = new Set<string>()
 
-      if (trimmed.startsWith('@')) {
-        const tags = trimmed.split(/\s+/).filter((t) => t.startsWith('@'))
-        pendingTags.push(...tags)
-        continue
-      }
-
-      const featureMatch = /^Feature:\s*(.*)$/.exec(trimmed)
-      if (featureMatch) {
-        flushScenario()
-        featureName = featureMatch[1].trim() || relFile
-        featureTags = [...pendingTags]
-        pendingTags = []
-        currentRule = undefined
-        ruleTags = []
-        backgroundSteps = []
-        inBackground = false
-        continue
-      }
-
-      const ruleMatch = /^Rule:\s*(.*)$/.exec(trimmed)
-      if (ruleMatch) {
-        flushScenario()
-        currentRule = ruleMatch[1].trim()
-        ruleTags = [...pendingTags]
-        pendingTags = []
-        inBackground = false
-        continue
-      }
-
-      if (/^Background:/.test(trimmed)) {
-        flushScenario()
-        inBackground = true
-        backgroundSteps = []
-        pendingTags = []
-        lastStepKeyword = 'Given'
-        continue
-      }
-
-      const scenarioMatch = /^(?:Scenario Outline|Scenario Template|Scenario|Example):\s*(.*)$/.exec(trimmed)
-      if (scenarioMatch) {
-        flushScenario()
-        inBackground = false
-        const scenarioName = scenarioMatch[1].trim() || `Line ${lineNo}`
-        const baseId = `behavior:${relFile}#${slug(scenarioName)}`
-        let id = baseId
-        let n = 2
-        while (usedIds.has(id)) {
-          id = `${baseId}-${n++}`
+      if (ownedPickles.length) {
+        for (const pickle of ownedPickles) {
+          for (const tag of pickle.tags) tagSet.add(tag.name)
+          for (const pStep of pickle.steps) {
+            const astStepId = pStep.astNodeIds[0]
+            const meta = astStepId ? stepMeta.get(astStepId) : undefined
+            const line = meta?.line ?? scenario.location.line
+            const keyword = meta?.keyword ?? 'Given'
+            const text = pStep.text.trim()
+            const key = `${line}:${text}`
+            if (!seenStepKeys.has(key)) {
+              seenStepKeys.add(key)
+              steps.push({ keyword, text, line })
+            }
+          }
         }
-        usedIds.add(id)
-        const tags = [...new Set([...featureTags, ...ruleTags, ...pendingTags])]
-        pendingTags = []
-        lastStepKeyword = 'Given'
-        currentScenario = {
-          id,
-          kind: 'behavior',
-          feature: featureName,
-          ...(currentRule ? { rule: currentRule } : {}),
-          scenario: scenarioName,
-          file: relFile,
-          line: lineNo,
-          tags,
-          steps: [...backgroundSteps],
+      } else {
+        // Fallback when a Scenario Outline has no Examples rows yet
+        for (const tag of feature.tags) tagSet.add(tag.name)
+        for (const tag of scenario.tags) tagSet.add(tag.name)
+        for (const s of scenario.steps) {
+          const meta = stepMeta.get(s.id)
+          steps.push({
+            keyword: meta?.keyword ?? 'Given',
+            text: s.text.trim(),
+            line: s.location.line,
+          })
         }
-        continue
       }
 
-      if (/^(?:Examples|Scenarios):/.test(trimmed)) {
-        pendingTags = []
-        continue
-      }
-
-      const stepMatch = /^(Given|When|Then|And|But|\*)\s+(.*)$/.exec(trimmed)
-      if (stepMatch) {
-        const rawKw = stepMatch[1]
-        const keyword = rawKw === 'And' || rawKw === 'But' || rawKw === '*' ? lastStepKeyword : rawKw
-        lastStepKeyword = keyword
-        const step: BehaviorStep = { keyword, text: stepMatch[2].trim(), line: lineNo }
-        if (inBackground) backgroundSteps.push(step)
-        else if (currentScenario) currentScenario.steps.push(step)
-      }
+      behaviors.push({
+        id,
+        kind: 'behavior',
+        feature: featureName,
+        ...(rule ? { rule } : {}),
+        scenario: scenarioName,
+        file: relFile,
+        line: scenario.location.line,
+        tags: [...tagSet],
+        steps,
+      })
     }
-
-    flushScenario()
   }
 
   return behaviors
 }
 
-function escapeRegex(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-/**
- * Compile a Cucumber expression or regex literal string into a RegExp.
- * Handles common placeholders ({string}, {int}, {float}, {word}, {}),
- * optional text like "(s)", and alternative text like "book/books".
- */
-function compileStepPattern(pattern: string): RegExp | null {
+function compileStepExpression(pattern: string, registry: ParameterTypeRegistry): Expression | null {
   if (!pattern) return null
   if (pattern.startsWith('/') && pattern.lastIndexOf('/') > 0) {
     const lastSlash = pattern.lastIndexOf('/')
     const body = pattern.slice(1, lastSlash)
     const flags = pattern.slice(lastSlash + 1)
     try {
-      return new RegExp(body, flags)
+      return new RegularExpression(new RegExp(body, flags), registry)
     } catch {
       return null
     }
   }
 
-  let expr = ''
-  let i = 0
-  while (i < pattern.length) {
-    const ch = pattern[i]
-    if (ch === '\\' && i + 1 < pattern.length) {
-      expr += escapeRegex(pattern[i + 1])
-      i += 2
-    } else if (ch === '{') {
-      const end = pattern.indexOf('}', i + 1)
-      if (end === -1) {
-        expr += escapeRegex(ch)
-        i++
-      } else {
-        const token = pattern.slice(i + 1, end).trim()
-        if (token === 'string') expr += `(?:"[^"]*"|'[^']*')`
-        else if (token === 'int') expr += `-?\\d+`
-        else if (token === 'float') expr += `-?\\d+(?:\\.\\d+)?`
-        else if (token === 'word') expr += `[^\\s]+`
-        else expr += `.+?`
-        i = end + 1
-      }
-    } else if (ch === '(') {
-      const end = pattern.indexOf(')', i + 1)
-      if (end === -1) {
-        expr += escapeRegex(ch)
-        i++
-      } else {
-        expr += `(?:${escapeRegex(pattern.slice(i + 1, end))})?`
-        i = end + 1
-      }
-    } else {
-      expr += escapeRegex(ch)
-      i++
-    }
-  }
-
-  // Handle simple Cucumber word alternatives like "a/the" or "book/books".
-  expr = expr.replace(/([A-Za-z0-9_-]+(?:\\\/[A-Za-z0-9_-]+)+)/g, (m) => {
-    const parts = m.split('\\/')
-    return `(?:${parts.join('|')})`
-  })
-
   try {
-    return new RegExp(`^${expr}$`)
+    return new CucumberExpression(pattern, registry)
   } catch {
     return null
   }
 }
 
-export function matchBehaviorsToSteps(
-  behaviors: BehaviorNode[],
-  stepNodes: TestNode[],
-): GraphEdge[] {
+export function matchBehaviorsToSteps(behaviors: BehaviorNode[], stepNodes: TestNode[]): GraphEdge[] {
+  const registry = new ParameterTypeRegistry()
   const compiled = stepNodes
     .filter((t) => t.framework === 'cucumber-step' && t.stepPattern)
-    .map((t) => ({ node: t, regex: compileStepPattern(t.stepPattern!) }))
-    .filter((entry): entry is { node: TestNode; regex: RegExp } => entry.regex !== null)
+    .map((t) => ({ node: t, expr: compileStepExpression(t.stepPattern!, registry) }))
+    .filter((entry): entry is { node: TestNode; expr: Expression } => entry.expr !== null)
 
   const edges: GraphEdge[] = []
   const seen = new Set<string>()
 
   for (const behavior of behaviors) {
     for (const step of behavior.steps) {
-      for (const { node, regex } of compiled) {
-        if (regex.test(step.text)) {
+      for (const { node, expr } of compiled) {
+        if (expr.match(step.text)) {
           const key = `${behavior.id}=>${node.id}`
           if (!seen.has(key)) {
             seen.add(key)
