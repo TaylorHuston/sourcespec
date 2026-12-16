@@ -25,8 +25,5 @@ const skillsSource = join(here, '../../skills')
 const skillsTarget = join(assets, 'skills')
 rmSync(skillsTarget, { recursive: true, force: true })
 mkdirSync(skillsTarget, { recursive: true })
-for (const entry of readdirSync(skillsSource, { withFileTypes: true })) {
-  if (entry.isDirectory() && entry.name.startsWith('sspc-')) {
-    copyTree(join(skillsSource, entry.name), join(skillsTarget, entry.name))
-  }
-}
+const cliSkill = join(skillsSource, 'sourcespec')
+copyTree(cliSkill, join(skillsTarget, 'sourcespec'))

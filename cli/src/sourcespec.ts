@@ -11,8 +11,8 @@ const usage =
   '  sourcespec inspect <target> [--app <path>] [--scope <dir>] [--json] [--no-cache]\n' +
   '  sourcespec impact <target> [--app <path>] [--scope <dir>] [--all] [--json] [--no-cache]\n' +
   '  sourcespec list [behaviors|endpoints|functions|tables|tests] [--app <path>] [--scope <dir>] [--match <query>] [--all] [--json] [--no-cache]\n' +
-  '  sourcespec init [--app <path>] [--delivery] [--workflow] [--all-skills] [--skills-dir <dir>] [--force]\n' +
-  '  sourcespec update [--app <path>] [--delivery] [--workflow] [--all-skills] [--skills-dir <dir>]\n'
+  '  sourcespec init [--app <path>] [--skill] [--skills-dir <dir>] [--force]\n' +
+  '  sourcespec update [--app <path>] [--skills-dir <dir>] [--force]\n'
 
 function parseGraphFlags(args: string[]) {
   let appPath: string | undefined

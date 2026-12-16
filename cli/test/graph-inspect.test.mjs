@@ -236,31 +236,3 @@ test('graph inspect covers Behaviors 1-7 including runtime-edges bridge and loca
     rmSync(dir, { recursive: true, force: true })
   }
 })
-
-test('init --delivery and update install 5 delivery skills and clean retired catalog skills (Behaviors 8-9)', () => {
-  const dir = createFixtureApp()
-  try {
-    // Pre-seed a retired skill directory to verify update cleans it up
-    mkdirSync(join(dir, '.agents/skills/sspc-functions-catalog'), { recursive: true })
-    writeFileSync(join(dir, '.agents/skills/sspc-functions-catalog/SKILL.md'), 'old')
-
-    const initOut = runCli(['init', '--app', dir, '--delivery'])
-    assert.match(initOut, /installed delivery \(5\)/)
-    for (const s of [
-      'sspc-change-proposal',
-      'sspc-implementation-brief',
-      'sspc-behaviors',
-      'sspc-change-close',
-      'sspc-adr',
-    ]) {
-      assert.equal(existsSync(join(dir, `.agents/skills/${s}/SKILL.md`)), true, `Expected ${s}`)
-    }
-    assert.equal(existsSync(join(dir, '.agents/skills/sspc-prd/SKILL.md')), false)
-
-    const updateOut = runCli(['update', '--app', dir])
-    assert.match(updateOut, /1 retired\/stale removed/)
-    assert.equal(existsSync(join(dir, '.agents/skills/sspc-functions-catalog/SKILL.md')), false)
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-})
