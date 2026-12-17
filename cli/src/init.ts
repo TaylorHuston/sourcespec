@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadOrBuildGraph } from './graph/cache.js'
+import { cacheIgnoreRule, loadOrBuildGraph } from './graph/cache.js'
 
 const SKILL_NAME = 'sourcespec'
 const MANAGED_MARKER = /^managed-by:\s*sourcespec\b/m
@@ -35,9 +36,6 @@ sourcespec impact <target>
 ## Optional runtime bridge for browser BDD
 
 When Playwright/Cucumber tests drive the app over HTTP, record observed \`Scenario → Endpoint\` requests to \`.sourcespec/cache/runtime-edges.json\` (merging by feature path on targeted runs) so \`sourcespec inspect\` and \`sourcespec impact\` trace browser scenarios directly into server endpoints, functions, and tables.
-`
-
-const gitignoreContent = `cache/
 `
 
 function statIfExists(path: string) {
@@ -142,9 +140,15 @@ function resolveSkillsDir(appRoot: string, skillsDirArg?: string): string {
   return isAbsolute(expanded) ? expanded : resolve(appRoot, expanded)
 }
 
-function isManagedSkillContent(buf: Buffer): boolean {
-  const head = buf.toString('utf8').slice(0, 600)
-  return MANAGED_MARKER.test(head)
+// Keep the installation baseline in the skill itself, including for custom skill directories.
+function stampedSkill(source: string): string {
+  const digest = createHash('sha256').update(source).digest('hex')
+  return `${source}\n<!-- sourcespec-sha256: ${digest} -->\n`
+}
+
+function isUnmodifiedSkill(existing: string): boolean {
+  const start = existing.lastIndexOf('\n<!-- sourcespec-sha256: ')
+  return start >= 0 && stampedSkill(existing.slice(0, start)) === existing
 }
 
 function findLegacySspcDirs(skillsDir: string): string[] {
@@ -162,7 +166,8 @@ function writeManagedSkill(
   options: { allowManagedUpdate: boolean; force: boolean },
 ): 'created' | 'updated' | 'unchanged' {
   const sourceFile = resolveBundledSkillFile()
-  const content = readFileSync(sourceFile)
+  const source = readFileSync(sourceFile, 'utf8')
+  const content = stampedSkill(source)
   const targetDir = join(skillsDir, SKILL_NAME)
   const targetFile = join(targetDir, 'SKILL.md')
 
@@ -175,16 +180,20 @@ function writeManagedSkill(
   }
 
   if (st) {
-    const existing = readFileSync(targetFile)
-    if (existing.equals(content)) return 'unchanged'
-    if (!options.force) {
+    const existing = readFileSync(targetFile, 'utf8')
+    if (existing === content) return 'unchanged'
+    // An exact copy from before checksums were introduced is safe to stamp.
+    if (!options.force && existing !== source) {
       if (!options.allowManagedUpdate) {
         throw new Error(`Refusing to overwrite existing skill file without --force: ${targetFile}`)
       }
-      if (!isManagedSkillContent(existing)) {
+      if (!MANAGED_MARKER.test(existing.slice(0, 600))) {
         throw new Error(
           `Refusing to overwrite unmanaged skill file without --force (missing "managed-by: sourcespec"): ${targetFile}`,
         )
+      }
+      if (!isUnmodifiedSkill(existing)) {
+        throw new Error(`Edited or unverifiable skill: ${targetFile}. Review and back up your changes before using --force.`)
       }
     }
     writeFileSync(targetFile, content)
@@ -203,29 +212,28 @@ export function runInit(argv: string[]) {
   }
 
   const sspcDir = join(appRoot, '.sourcespec')
-  assertNoSymlinkSegments(appRoot, sspcDir)
-  mkdirSync(join(sspcDir, 'cache'), { recursive: true })
+  assertNoSymlinkSegments(appRoot, join(sspcDir, 'cache'))
+  mkdirSync(sspcDir, { recursive: true })
 
   const gitignorePath = join(sspcDir, '.gitignore')
   const readmePath = join(sspcDir, 'README.md')
 
   const writes: PlannedWrite[] = [
-    { target: gitignorePath, content: Buffer.from(gitignoreContent, 'utf8'), kind: 'gitignore' },
+    { target: gitignorePath, content: Buffer.from(cacheIgnoreRule, 'utf8'), kind: 'gitignore' },
     { target: readmePath, content: Buffer.from(readmeContent, 'utf8'), kind: 'readme' },
   ]
 
   for (const w of writes) {
     const st = statIfExists(w.target)
-    if (!st || force) {
-      writeFileSync(w.target, w.content)
-    }
+    if (st && !st.isFile()) throw new Error(`Refusing to overwrite non-regular file: ${w.target}`)
+    if (!st || force) writeFileSync(w.target, w.content)
   }
 
   // Warm the local graph cache and report detected stack components
   const { graph } = loadOrBuildGraph(appRoot, { noCache: true, writeCache: true })
   const lines: string[] = [
     `Initialized SourceSpec in ${appRoot}`,
-    `  Cache:     .sourcespec/cache/graph.json (gitignored via .sourcespec/.gitignore)`,
+    `  Cache directory: .sourcespec/cache/ (requires cache/ in .sourcespec/.gitignore)`,
     `  Detected:  ${graph.stats.files} TS/JS files | ${graph.stats.tables} tables | ${graph.stats.endpoints} endpoints | ${graph.stats.functions} functions | ${graph.stats.tests} tests | ${graph.stats.behaviors} behaviors`,
   ]
 

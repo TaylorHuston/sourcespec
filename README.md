@@ -1,105 +1,81 @@
 # SourceSpec
 
-SourceSpec is a standalone, deterministic **Behavior ↔ Code graph CLI** for TypeScript and JavaScript applications. It builds an automatic, gitignored local index connecting executable Gherkin specs (`features/*.feature`), tests, HTTP endpoints, functions, and database tables/columns so humans and coding agents can trace structure and blast radius without maintaining committed YAML catalogs.
+You’re taking over a TypeScript or JavaScript app. An agent wrote most of it. You need to change how the app counts finished books. Where would you start?
 
-SourceSpec is **methodology-agnostic** and technically independent of [Story-Driven Development (SDD)](https://github.com/TaylorHuston/sdd-skills), OpenSpec, or any planning workflow. This repository is an active `0.1.0` tool and playground — see the [one-page guide](https://taylorhuston.me/sourcespec/) or [CHANGELOG.md](CHANGELOG.md) for current release details.
+SourceSpec is a local command-line tool that maps functions, tests, routes and database fields. Start with a name you recognize and follow the links into the code. If the project also has Gherkin scenarios, you can work backwards from a field to behaviors worth checking.
 
-## What it does
+## Example · Who reads a book’s page count?
 
-- **Zero committed catalogs:** SourceSpec builds and auto-refreshes a local gitignored cache at `.sourcespec/cache/graph.json`. Nothing generated needs to be committed or reconciled by hand.
-- **Forward & local inspection (`inspect`):** Trace from a Gherkin `Feature` / `Rule` / `Scenario` down to step definitions, endpoints, functions, and touched tables — or inspect local callers, callees, and schema touches around any symbol.
-- **Reverse blast radius (`impact`):** Given a function, HTTP endpoint, table, or `Table.column`, surface candidate user-facing `Rule:` / `Scenario:` entries to recheck before editing. High-fan-out hub endpoints are summarized by default and expandable with `--all`.
-- **Fast discovery (`list`):** Enumerate discovered `behaviors`, `endpoints`, `functions`, `tables`, or `tests`, with substring filtering via `--match`.
-- **Honest provenance:** Every link reports how it was derived (`[static]`, `[static-http]`, `[observed-runtime-http]`, `[gherkin-match]`). **"No mapped path" never proves code is unused or untested** — dynamic dispatch, indirect clients, or unrun browser scenarios can still exercise it.
+Here’s an excerpt from `sourcespec inspect Book.pageCount` in [MyLibrary](https://github.com/TaylorHuston/mylibrary-bench-sdd-sourcespec-sol62).
 
-## CLI Commands
-
-```bash
-# Discover targets in a repository (all kinds, or one specific kind)
-sourcespec list [behaviors|endpoints|functions|tables|tests] [--match <query>] [--all] [--json]
-
-# Inspect structure (Behavior -> Code, or local neighbors of a symbol/endpoint/table)
-sourcespec inspect <target> [--app <path>] [--scope <dir>] [--json] [--no-cache]
-
-# Reverse blast radius (Code/Endpoint/Table.column -> candidate user-facing Rules)
-sourcespec impact <target> [--app <path>] [--scope <dir>] [--all] [--json] [--no-cache]
-
-# Initialize .sourcespec/ (README, .gitignore, initial cache) — optionally add the thin agent skill
-sourcespec init [--app <path>] [--skill] [--skills-dir <dir>] [--force]
-
-# Refresh an installed SourceSpec agent skill without touching unrelated skills
-sourcespec update [--app <path>] [--skills-dir <dir>] [--force]
+```text
+# Column: Book.pageCount
+Schema: prisma/schema.prisma:L38
+Type: Int?
+## Application readers explicitly referencing Book.pageCount (static)
+  - server/shelf.ts#writeShelf (L77)  via book.findUnique cols=[isbn13, pageCount] (L92)
+  - server/reading-stats.ts#loadReadingStats (L14)  via readSession.findMany (nested) cols=[pageCount] (L16)
 ```
 
-See [cli/README.md](cli/README.md) for full flag descriptions, exit codes, and cache/runtime-edge formats.
+The stats calculation reads the field through a related record. The shelf code reads it directly from the book. You now have two places to inspect, even without a behavior spec or a test run.
 
-## What the graph extracts (`0.1.0`)
+## Get started
 
-| Layer | How SourceSpec discovers it |
-| --- | --- |
-| **Behaviors** | Parses `.feature` files (`Feature`, `Rule`, `Scenario`, `Scenario Outline`, `Background`) with `@cucumber/gherkin` and matches step definitions with `@cucumber/cucumber-expressions`. |
-| **Tests** | Statically inventories JS/TS test blocks (`describe`/`test`/`it`) and Cucumber step definitions (`Given`/`When`/`Then`). |
-| **HTTP Endpoints** | Extracts Next.js App Router (`app/api/**/route.{ts,js}`) and Express-style `router.<method>` / `app.<method>` routes (including `router.use` mounts and HOF/barrel-wrapped handlers). |
-| **Functions** | Walks TypeScript/JavaScript call graphs via the TypeScript compiler API. |
-| **Tables & Columns** | Extracts Prisma models (`prisma/schema.prisma` or `schema.prisma`) and decorator-based models, plus static read/write field references. |
-| **Browser BDD HTTP Bridge *(optional)*** | Reads `.sourcespec/cache/runtime-edges.json` emitted during Playwright/Cucumber runs to connect browser scenarios to observed server endpoints (`[observed-runtime-http]`). |
-
-## Optional Browser BDD Runtime Bridge
-
-When end-to-end browser tests (such as Playwright + Cucumber) drive an application over HTTP rather than importing server functions directly, record observed requests per scenario into `.sourcespec/cache/runtime-edges.json`:
-
-```json
-{
-  "version": 1,
-  "generatedAt": "2026-12-16T00:00:00.000Z",
-  "scenarios": [
-    {
-      "feature": "features/books.feature",
-      "scenario": "Add a book to a shelf",
-      "requests": [
-        { "method": "POST", "path": "/api/books", "status": 201 }
-      ]
-    }
-  ]
-}
-```
-
-When running a single targeted `.feature` file, **merge** updates by `feature` path rather than overwriting the file so `inspect` and `impact` retain runtime edges for other features.
-
-## Optional Agent Skill
-
-SourceSpec is CLI-first and works without any agent skill. If you want coding agents to know when and how to query it, install the single thin skill ([skills/sourcespec/SKILL.md](skills/sourcespec/SKILL.md)) explicitly:
+With Git, Node.js 24+, npm and pnpm installed, run the following from a directory where you keep source checkouts.
 
 ```bash
-sourcespec init --skill
-```
-
-Refresh it later with `sourcespec update`. See [skills/README.md](skills/README.md) for details.
-
-## Local Installation & Development
-
-Requires **Node.js 24+** and **pnpm**.
-
-```bash
-# Install CLI dependencies and run checks (typecheck + unit + Cucumber BDD suite)
+git clone https://github.com/TaylorHuston/sourcespec.git
+cd sourcespec
 pnpm --dir cli install --frozen-lockfile
-pnpm --dir cli typecheck
-pnpm --dir cli test
-
-# Install the local executable to ~/.sourcespec/bin/sourcespec
 node cli/scripts/install-local.mjs
 ```
 
-The installer writes only into `~/.sourcespec/` and does not modify your shell configuration. Run `~/.sourcespec/bin/sourcespec` directly or add `~/.sourcespec/bin` to your `PATH`.
+The installer puts the executable in `~/.sourcespec/bin` and leaves your shell configuration alone. **Switch to the root of the application you want to explore** and run these queries.
 
-## Repository Layout
-
-```text
-cli/                    # @sourcespec/cli TypeScript source, BDD suite (cli/features/), and tests
-skills/sourcespec/      # Single optional thin agent skill
-site/                   # Zero-build static GitHub Pages guide (deployed via .github/workflows/pages.yml)
-CHANGELOG.md            # Version history (0.1.0)
-AGENTS.md               # Repository guide for coding assistants
+```bash
+~/.sourcespec/bin/sourcespec list functions
+~/.sourcespec/bin/sourcespec list endpoints
+~/.sourcespec/bin/sourcespec list tests
 ```
 
-The repository also retains earlier experimental artifacts (`example-apps/`, `experiments/`, and `schema/`) as historical reference while the CLI evolves.
+Pick a name from the results and pass it to `inspect`. The examples below assume `~/.sourcespec/bin` is on your `PATH`. You can also keep using the full path.
+
+By default the first query creates `.sourcespec/.gitignore` if needed and saves a local graph in `.sourcespec/cache/graph.json` when safe. Add `--no-cache` to query without reading or writing the graph cache. You can skip `init` entirely.
+
+## What can I find?
+
+| Question | MyLibrary example |
+| --- | --- |
+| Which functions mention reading in their name? | `sourcespec list functions --match reading` |
+| What calls this function, and what does it call? | `sourcespec inspect loadReadingStats` |
+| Where does this field appear? | `sourcespec inspect Book.pageCount` |
+| Which behavior should I recheck if I change a session’s status? | `sourcespec impact ReadSession.status` |
+
+**Without Gherkin**, SourceSpec follows static TypeScript and JavaScript calls, inventories test declarations and recognizes Express-style routes, Next.js App Router endpoints, Prisma schemas and supported decorator-based models.
+
+**With Gherkin**, SourceSpec matches `.feature` steps to definitions. `inspect` can follow a scenario into code. `impact` traces the other way, returning candidate rules and scenarios. It groups widely shared endpoints by default. Use `--all` to expand them.
+
+**With browser tests**, have your suite [record HTTP requests per scenario](cli/README.md#cache--runtime-bridge) in `.sourcespec/cache/runtime-edges.json`. SourceSpec reads that file when present. The MyLibrary run used these observations to connect `ReadSession.status` to the rule that abandoned attempts never count as finishes. A fresh checkout without those observations may show fewer paths.
+
+## How much can I trust a result?
+
+A static reference tells you where to read. An observed request tells you what ran during one scenario. Neither tells you what the test asserted. Dynamic calls, generated handlers and unrecorded requests can leave gaps. Check the source and run the relevant tests before deleting code or ruling out a regression.
+
+## Optional setup for agents
+
+`sourcespec init` adds project notes and warms the cache. Use `sourcespec init --skill` to also install the [optional agent skill](skills/README.md). `sourcespec update` refreshes an installed skill. Review any local edits before using `--force`.
+
+## Further reading
+
+- [One-page walkthrough](https://taylorhuston.me/sourcespec/) · [CLI reference and runtime file format](cli/README.md) · [Changelog](CHANGELOG.md)
+- [Four Concerns](https://github.com/TaylorHuston/four-concerns) calls this map of the current code *Implementation Truth*. SourceSpec helps investigate a proposed change. The team decides what behavior to keep and runs the checks.
+- [MyLibrary benchmark results and limitations](https://github.com/TaylorHuston/four-concerns/blob/main/benchmarks/mylibrary-spec/SUMMARY.md)
+
+## Contributor checks
+
+Run these from the SourceSpec checkout after installing dependencies.
+
+```bash
+pnpm --dir cli typecheck
+pnpm --dir cli test
+```

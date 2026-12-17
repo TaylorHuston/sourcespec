@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -10,6 +11,7 @@ const cli = fileURLToPath(new URL('../../dist/sourcespec.js', import.meta.url))
 const bundledSkillPath = fileURLToPath(new URL('../../../skills/sourcespec/SKILL.md', import.meta.url))
 
 interface InitContext {
+  custom?: string
   root: string
   lastResult?: ReturnType<typeof runCli>
 }
@@ -37,6 +39,10 @@ After(function () {
   }
 })
 
+function installedSkill(source: string) {
+  return `${source}\n<!-- sourcespec-sha256: ${createHash('sha256').update(source).digest('hex')} -->\n`
+}
+
 function seedTsRepo(root: string) {
   mkdirSync(join(root, 'src'), { recursive: true })
   writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'sample-app', type: 'module' }, null, 2))
@@ -54,7 +60,7 @@ Given('a repository with an older managed sourcespec skill, an sdd-change skill,
   mkdirSync(join(root, '.agents/skills/sourcespec'), { recursive: true })
   writeFileSync(
     join(root, '.agents/skills/sourcespec/SKILL.md'),
-    '---\nname: sourcespec\nmanaged-by: sourcespec\ndescription: Old version\n---\n\nOld instructions.\n',
+    installedSkill('---\nname: sourcespec\nmanaged-by: sourcespec\ndescription: Old version\n---\n\nOld instructions.\n'),
   )
   mkdirSync(join(root, '.agents/skills/sdd-change'), { recursive: true })
   writeFileSync(join(root, '.agents/skills/sdd-change/SKILL.md'), '# My independent SDD skill\n')
@@ -67,7 +73,7 @@ Given('a repository with a managed sourcespec skill and a legacy {string} direct
   mkdirSync(join(root, '.agents/skills/sourcespec'), { recursive: true })
   writeFileSync(
     join(root, '.agents/skills/sourcespec/SKILL.md'),
-    '---\nname: sourcespec\nmanaged-by: sourcespec\ndescription: Old version\n---\n\nOld instructions.\n',
+    installedSkill('---\nname: sourcespec\nmanaged-by: sourcespec\ndescription: Old version\n---\n\nOld instructions.\n'),
   )
   mkdirSync(join(root, '.agents/skills', legacyName), { recursive: true })
   writeFileSync(join(root, '.agents/skills', legacyName, 'SKILL.md'), '# Legacy sspc skill\n')
@@ -159,7 +165,7 @@ Then('the command fails with an unknown option error', function () {
 Then('{string} is updated to the latest bundled skill', function (relPath: string) {
   const actual = readFileSync(join(getCtx(this).root, relPath), 'utf8')
   const expected = readFileSync(bundledSkillPath, 'utf8')
-  assert.equal(actual, expected)
+  assert.equal(actual, installedSkill(expected))
 })
 
 Then('{string} is unchanged', function (relPath: string) {
@@ -192,4 +198,60 @@ Then('{string} still contains the custom content', function (relPath: string) {
 Then('the output notes that no sourcespec skill is installed', function () {
   const out = getCtx(this).lastResult!.stdout
   assert.match(out, /No SourceSpec skill installed|--skill/i)
+})
+
+const skillPath = '.agents/skills/sourcespec/SKILL.md'
+
+Given('a repository with an unverified managed skill', function () {
+  const ctx = getCtx(this)
+  mkdirSync(join(ctx.root, '.agents/skills/sourcespec'), { recursive: true })
+  ctx.custom = '---\nname: sourcespec\nmanaged-by: sourcespec\n---\nPrivate instructions\n'
+  writeFileSync(join(ctx.root, skillPath), ctx.custom)
+})
+
+When('I customize the installed skill without removing its management marker', function () {
+  const ctx = getCtx(this)
+  const file = join(ctx.root, skillPath)
+  ctx.custom = readFileSync(file, 'utf8').replace('# SourceSpec CLI', '# Local instructions')
+  writeFileSync(file, ctx.custom)
+})
+
+Then('the update refuses to replace the customized skill', function () {
+  const ctx = getCtx(this)
+  assert.notEqual(ctx.lastResult!.status, 0)
+  assert.match(ctx.lastResult!.stderr, /--force/)
+  assert.equal(readFileSync(join(ctx.root, skillPath), 'utf8'), ctx.custom)
+})
+
+When('I query the repository using the default cache', function () {
+  const ctx = getCtx(this)
+  ctx.lastResult = runCli(['list', '--app', ctx.root])
+})
+
+When('I query the repository without caching', function () {
+  const ctx = getCtx(this)
+  ctx.lastResult = runCli(['list', '--app', ctx.root, '--no-cache'])
+})
+
+Then('no project README or agent skill was installed', function () {
+  const { root } = getCtx(this)
+  assert.ok(!existsSync(join(root, '.sourcespec/README.md')))
+  assert.ok(!existsSync(join(root, '.agents')))
+})
+
+Then('the repository has no SourceSpec directory', function () {
+  assert.ok(!existsSync(join(getCtx(this).root, '.sourcespec')))
+})
+
+Given('a TypeScript repository with a custom SourceSpec ignore file', function () {
+  const { root } = getCtx(this)
+  seedTsRepo(root)
+  mkdirSync(join(root, '.sourcespec'))
+  writeFileSync(join(root, '.sourcespec/.gitignore'), 'personal/\n')
+})
+
+Then('the original ignore file is intact and no graph was written', function () {
+  const { root } = getCtx(this)
+  assert.equal(readFileSync(join(root, '.sourcespec/.gitignore'), 'utf8'), 'personal/\n')
+  assert.ok(!existsSync(join(root, '.sourcespec/cache/graph.json')))
 })

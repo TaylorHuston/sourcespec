@@ -39,8 +39,6 @@ site/                   # Zero-build static GitHub Pages guide
 CHANGELOG.md            # Version history
 ```
 
-Retained historical/experimental material (`example-apps/`, `experiments/`, `schema/`) should be left untouched unless explicitly requested.
-
 ## Core Invariants
 
 1. **Zero committed catalogs:** Generated graph data belongs exclusively in gitignored `.sourcespec/cache/graph.json`. Never reintroduce mandatory committed YAML function/test catalogs.

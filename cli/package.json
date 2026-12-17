@@ -15,7 +15,7 @@
     "assets/"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json && node scripts/copy-schemas.mjs",
+    "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
     "typecheck": "tsc --noEmit",
     "test": "pnpm build && tsx --test test/graph-inspect.test.mjs test/site.test.mjs && pnpm bdd",
     "bdd": "node --import tsx scripts/run-bdd.mjs"
@@ -24,9 +24,7 @@
     "@cucumber/cucumber-expressions": "20.1.0",
     "@cucumber/gherkin": "42.0.1",
     "@cucumber/messages": "34.2.1",
-    "ajv": "^8.17.1",
-    "typescript": "~6.0.3",
-    "yaml": "^2.8.2"
+    "typescript": "~6.0.3"
   },
   "devDependencies": {
     "@cucumber/cucumber": "13.3.0",

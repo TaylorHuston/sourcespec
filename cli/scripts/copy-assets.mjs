@@ -4,11 +4,6 @@ import { dirname, join } from 'node:path'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const assets = join(here, '../assets')
-mkdirSync(assets, { recursive: true })
-for (const name of ['functions', 'tests']) rmSync(join(assets, `${name}.schema.yaml`), { force: true })
-for (const name of ['data-model-catalog', 'data-models', 'functions', 'operations', 'requirements', 'tests']) {
-  copyFileSync(join(here, `../../schema/${name}.yaml`), join(assets, `${name}.yaml`))
-}
 
 function copyTree(sourceDir, targetDir) {
   mkdirSync(targetDir, { recursive: true })
@@ -21,9 +16,7 @@ function copyTree(sourceDir, targetDir) {
   }
 }
 
-const skillsSource = join(here, '../../skills')
-const skillsTarget = join(assets, 'skills')
-rmSync(skillsTarget, { recursive: true, force: true })
-mkdirSync(skillsTarget, { recursive: true })
-const cliSkill = join(skillsSource, 'sourcespec')
-copyTree(cliSkill, join(skillsTarget, 'sourcespec'))
+rmSync(assets, { recursive: true, force: true })
+const skillsSource = join(here, '../../skills/sourcespec')
+const skillsTarget = join(assets, 'skills/sourcespec')
+copyTree(skillsSource, skillsTarget)

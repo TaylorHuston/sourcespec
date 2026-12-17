@@ -64,3 +64,24 @@ Feature: List and inspect the SourceSpec Behavior ↔ Code graph
       Then the inspect command succeeds
       And the inspect output links the behavior to "GET /api/books/:isbn13" via observed-runtime-http
       And the inspect output traces downstream into "averageRating" and table "Review"
+
+  Rule: Graph queries keep generated files out of version control even before initialization
+    Scenario: First query protects the graph without installing a skill or project README
+      Given a TypeScript repository with no SourceSpec files
+      When I query the repository using the default cache
+      Then the command succeeds
+      And ".sourcespec/.gitignore" ignores "cache/"
+      And ".sourcespec/cache/graph.json" exists
+      And no project README or agent skill was installed
+
+    Scenario: A one-off query leaves a clean checkout untouched
+      Given a TypeScript repository with no SourceSpec files
+      When I query the repository without caching
+      Then the command succeeds
+      And the repository has no SourceSpec directory
+
+    Scenario: A custom ignore file without a cache rule is preserved
+      Given a TypeScript repository with a custom SourceSpec ignore file
+      When I query the repository using the default cache
+      Then the command succeeds
+      And the original ignore file is intact and no graph was written

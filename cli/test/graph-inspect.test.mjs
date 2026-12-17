@@ -166,6 +166,15 @@ test('graph inspect covers Behaviors 1-7 including runtime-edges bridge and loca
     assert.equal(listJson.stats.endpoints, 2)
     assert.equal(listJson.stats.behaviors, 3)
 
+    // A valid cache should be bypassed and left byte-for-byte intact.
+    const cacheFile = join(dir, '.sourcespec/cache/graph.json')
+    const markedCache = readFileSync(cacheFile, 'utf8') + '\n'
+    writeFileSync(cacheFile, markedCache)
+    const oneOff = JSON.parse(runCli(['list', '--app', dir, '--no-cache', '--json']))
+    assert.equal(oneOff.cacheHit, false)
+    assert.deepEqual(oneOff.stats, listJson.stats)
+    assert.equal(readFileSync(cacheFile, 'utf8'), markedCache)
+
     // 3. B1 + B2 + B3 + B5: inspect function (callers folded from .map callback, callees, endpoints, tables, tests)
     const fnOut = runCli(['inspect', 'normalizeScore', '--app', dir])
     assert.match(fnOut, /fn:server\/ratings\.ts#averageRating/)

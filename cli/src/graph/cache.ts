@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { collectSourceFiles, extractGraph } from './extract-ts.js'
 import type { SourceSpecGraph } from './types.js'
@@ -66,6 +66,37 @@ export function computeFingerprint(appRoot: string, scopeSubdir?: string): strin
   return hash.digest('hex').slice(0, 16)
 }
 
+export const cacheIgnoreRule = 'cache/\n'
+
+// Queries can run before init. Never replace a custom ignore file or follow a
+// symlink to write cache data. An unprotected checkout can still be queried.
+function prepareCache(root: string): boolean {
+  const dir = join(root, '.sourcespec')
+  const ignore = join(dir, '.gitignore')
+  const cache = join(dir, 'cache')
+  try {
+    mkdirSync(dir, { recursive: true })
+    if (!lstatSync(dir).isDirectory()) return false
+    const rules = lstatSync(ignore, { throwIfNoEntry: false })
+    if (!rules) {
+      writeFileSync(ignore, cacheIgnoreRule, { flag: 'wx' })
+    } else {
+      if (!rules.isFile()) return false
+      const entries = readFileSync(ignore, 'utf8').split(/\r?\n/)
+      let ignored = false
+      for (const rule of entries) {
+        if (/^\/?cache\/?$/.test(rule)) ignored = true
+        if (rule.startsWith('!')) ignored = false
+      }
+      if (!ignored) return false
+    }
+    mkdirSync(cache, { recursive: true })
+    return lstatSync(cache).isDirectory()
+  } catch {
+    return false
+  }
+}
+
 export function loadOrBuildGraph(
   appRootInput: string,
   options: { noCache?: boolean; writeCache?: boolean; scope?: string } = {},
@@ -75,6 +106,12 @@ export function loadOrBuildGraph(
   const cacheRel = scopeSlug ? `.sourcespec/cache/graph-${scopeSlug}.json` : GRAPH_CACHE_REL
   const cachePath = join(appRoot, cacheRel)
   const fingerprint = computeFingerprint(appRoot, options.scope)
+
+  const wantsWrite = options.writeCache ?? !options.noCache
+  const canWrite = wantsWrite && prepareCache(appRoot)
+  if (wantsWrite && !canWrite) {
+    console.warn('Skipping graph cache. Check directory permissions and the cache/ rule in .sourcespec/.gitignore.')
+  }
 
   if (!options.noCache && existsSync(cachePath)) {
     try {
@@ -89,12 +126,10 @@ export function loadOrBuildGraph(
 
   const graph = extractGraph(appRoot, fingerprint, options.scope)
 
-  if (options.writeCache ?? !options.noCache) {
+  if (canWrite) {
     try {
-      const cacheDir = join(appRoot, '.sourcespec/cache')
-      mkdirSync(cacheDir, { recursive: true })
       const tmp = `${cachePath}.${process.pid}.tmp`
-      writeFileSync(tmp, JSON.stringify(graph, null, 2) + '\n', 'utf8')
+      writeFileSync(tmp, JSON.stringify(graph, null, 2) + '\n', { flag: 'wx' })
       renameSync(tmp, cachePath)
     } catch {
       // Cache write failure should not break read-only inspection

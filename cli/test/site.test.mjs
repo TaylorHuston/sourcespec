@@ -13,15 +13,17 @@ async function readSite() {
   return { html, script, styles }
 }
 
-test('public guide separates concept from CLI package and documents all 5 commands and 4 provenance tags', async () => {
+test('public guide leads with a real example and setup, then covers all commands and provenance tags', async () => {
   const { html } = await readSite()
-  const conceptSections = ['problem', 'model', 'commands', 'provenance', 'example']
-  const positions = conceptSections.map((id) => html.indexOf(`id="${id}"`))
-  const implementationPosition = html.indexOf('id="implementation"')
+  const guideSections = ['example', 'implementation', 'problem', 'model', 'commands', 'provenance', 'resources']
+  const positions = guideSections.map((id) => html.indexOf(`id="${id}"`))
 
   assert.ok(positions.every((position) => position >= 0))
   assert.deepEqual(positions, [...positions].sort((left, right) => left - right))
-  assert.ok(positions.every((position) => position < implementationPosition))
+  assert.match(html, /sourcespec inspect Book\.pageCount/)
+  assert.match(html, /sourcespec impact ReadSession\.status/)
+  assert.match(html, /--no-cache/)
+  assert.match(html, /--scope/)
 
   for (const cmd of ['sourcespec list', 'sourcespec inspect', 'sourcespec impact', 'sourcespec init', 'sourcespec update']) {
     assert.ok(html.includes(cmd), `Expected site/index.html to mention ${cmd}`)
@@ -69,7 +71,16 @@ test('public guide has unique fragment targets, valid anchors, and matching site
 test('public guide preserves clipboard fallback feedback and reduced-motion accessibility', async () => {
   const { html, script, styles } = await readSite()
 
-  assert.match(html, /id="copy-command"[^>]*data-copy="pnpm --dir cli install --frozen-lockfile && node cli\/scripts\/install-local\.mjs"/)
+  const install = html.match(/class="commandBlock"[\s\S]*?<pre><code>([\s\S]*?)<\/code>/)
+  assert.ok(install)
+  assert.equal(install[1], [
+    'git clone https://github.com/TaylorHuston/sourcespec.git',
+    'cd sourcespec',
+    'pnpm --dir cli install --frozen-lockfile',
+    'node cli/scripts/install-local.mjs',
+  ].join('\n'))
+  assert.match(html, /id="copy-command"/)
+  assert.match(script, /writeText\(commandText\.textContent\.trim\(\)\)/)
   assert.match(script, /label\.textContent = "Copied"/)
   assert.match(script, /label\.textContent = "Selected"/)
   assert.match(script, /label\.textContent = "Copy failed"/)
