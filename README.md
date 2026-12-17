@@ -2,7 +2,7 @@
 
 SourceSpec is a standalone, deterministic **Behavior ↔ Code graph CLI** for TypeScript and JavaScript applications. It builds an automatic, gitignored local index connecting executable Gherkin specs (`features/*.feature`), tests, HTTP endpoints, functions, and database tables/columns so humans and coding agents can trace structure and blast radius without maintaining committed YAML catalogs.
 
-SourceSpec is **methodology-agnostic** and technically independent of [Story-Driven Development (SDD)](https://github.com/TaylorHuston/sdd-skills), OpenSpec, or any planning workflow. This repository is an active `0.1.0` tool and playground — see [CHANGELOG.md](CHANGELOG.md) for current release details.
+SourceSpec is **methodology-agnostic** and technically independent of [Story-Driven Development (SDD)](https://github.com/TaylorHuston/sdd-skills), OpenSpec, or any planning workflow. This repository is an active `0.1.0` tool and playground — see the [one-page guide](https://taylorhuston.me/sourcespec/) or [CHANGELOG.md](CHANGELOG.md) for current release details.
 
 ## What it does
 
