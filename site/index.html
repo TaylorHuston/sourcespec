@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="en" data-theme="steel">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description"
+    content="SourceSpec is a standalone, deterministic Behavior ↔ Code graph CLI that connects Gherkin .feature specs, tests, HTTP endpoints, functions, and database tables without committed YAML catalogs.">
+  <meta name="theme-color" content="#09090b">
+  <title>SourceSpec</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./site.js" defer></script>
+</head>
+
+<body>
+  <a class="skipLink" href="#main-content">Skip to content</a>
+
+  <header class="siteHeader">
+    <a class="brand" href="#top" aria-label="SourceSpec home">
+      <span class="brandMark" aria-hidden="true">S</span>
+      <span>SourceSpec</span>
+    </a>
+    <span class="headerContext">Documentation · 0.1.0</span>
+    <nav class="mobileNav" aria-label="Page sections">
+      <a href="#problem" data-nav-group="concept">Concept</a>
+      <a href="#implementation" data-nav-group="implementation">Package</a>
+    </nav>
+    <div class="headerActions">
+      <a class="githubLink" href="https://github.com/TaylorHuston/sourcespec-dev" aria-label="SourceSpec on GitHub">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M12 .7a11.5 11.5 0 0 0-3.64 22.41c.58.11.79-.25.79-.56v-2.23c-3.22.7-3.9-1.37-3.9-1.37-.52-1.34-1.28-1.7-1.28-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.57-.29-5.27-1.28-5.27-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.47.11-3.05 0 0 .97-.31 3.16 1.18a10.97 10.97 0 0 1 5.75 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.71 5.39-5.29 5.68.42.36.79 1.06.79 2.14v3.17c0 .31.21.68.8.56A11.5 11.5 0 0 0 12 .7Z">
+          </path>
+        </svg>
+        <span>GitHub</span>
+      </a>
+    </div>
+  </header>
+
+  <div class="docsShell">
+    <aside class="docsSidebar" aria-label="Documentation navigation">
+      <div class="sidebarGroup">
+        <p>SourceSpec</p>
+        <nav class="siteNav" aria-label="On this page">
+          <a href="#top"><span>00</span>Overview</a>
+          <a href="#problem"><span>01</span>Problem</a>
+          <a href="#model"><span>02</span>Model</a>
+          <a href="#commands"><span>03</span>Commands</a>
+          <a href="#provenance"><span>04</span>Provenance</a>
+          <a href="#example"><span>05</span>Example</a>
+          <a href="#implementation"><span>06</span>CLI &amp; package</a>
+        </nav>
+      </div>
+      <div class="sidebarReference">
+        <p>References</p>
+        <a href="https://github.com/TaylorHuston/sourcespec-dev/blob/main/cli/README.md">CLI reference</a>
+        <a href="https://github.com/TaylorHuston/sourcespec-dev/blob/main/CHANGELOG.md">Changelog</a>
+        <a href="https://taylorhuston.me/sdd-skills/">SDD companion</a>
+        <a href="https://github.com/TaylorHuston/sourcespec-dev">Source repository</a>
+      </div>
+    </aside>
+
+    <main id="main-content" tabindex="-1">
+      <section class="intro" id="top" aria-labelledby="page-title">
+        <div class="introCopy">
+          <p class="eyebrow">CLI / Behavior ↔ Code Graph</p>
+          <h1 id="page-title">SourceSpec</h1>
+          <p class="lede">A standalone, deterministic graph CLI for TypeScript and JavaScript apps that gives humans and
+            coding agents fast, honest answers to three structural questions — with zero committed YAML catalogs:</p>
+          <ol>
+            <li>What behaviors, endpoints, functions, and tables exist right now</li>
+            <li>How a <code>.feature</code> rule traces down to real code and schema</li>
+            <li>Which candidate user-facing rules to recheck before editing a symbol or column</li>
+          </ol>
+          <div class="introActions">
+            <a href="https://github.com/TaylorHuston/sourcespec-dev/blob/main/cli/README.md">Read the CLI reference <span
+                aria-hidden="true">↗</span></a>
+            <a href="https://github.com/TaylorHuston/sourcespec-dev">View the source <span
+                aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+
+        <figure class="behaviorMap" aria-labelledby="map-caption">
+          <figcaption id="map-caption">Deterministic graph from behavior to schema</figcaption>
+          <div class="mapFlow" role="group" aria-label="Behavior to schema extraction chain">
+            <div class="mapNode mapNodePrimary">
+              <span>01</span>
+              <strong>Behavior</strong>
+              <small>.feature &amp; Rules</small>
+            </div>
+            <div class="mapConnector" aria-hidden="true"></div>
+            <div class="mapNode">
+              <span>02</span>
+              <strong>Boundary</strong>
+              <small>Steps &amp; HTTP</small>
+            </div>
+            <div class="mapConnector" aria-hidden="true"></div>
+            <div class="mapNode">
+              <span>03</span>
+              <strong>Logic</strong>
+              <small>TS/JS Call Graph</small>
+            </div>
+            <div class="mapConnector" aria-hidden="true"></div>
+            <div class="mapNode mapNodeEvidence">
+              <span>04</span>
+              <strong>Schema</strong>
+              <small>Tables &amp; Columns</small>
+            </div>
+          </div>
+          <div class="truthBar">
+            <span class="statusIndicator" aria-hidden="true"></span>
+            <span>Auto-refreshing local cache (.sourcespec/cache/graph.json). Zero committed catalogs.</span>
+          </div>
+        </figure>
+      </section>
+
+      <section class="principleBand" aria-label="Core principle">
+        <p>You should not have to maintain a brittle YAML traceability matrix — or grep blind through fifty files — to
+          see what a code or schema edit can affect.</p>
+        <span>SourceSpec extracts relationships deterministically from real specs, source code, schemas, and optional
+          browser HTTP traces, labeling every edge with how it was observed.</span>
+      </section>
+
+      <section class="section problemSection" id="problem" aria-labelledby="problem-title">
+        <header class="sectionHeader">
+          <p class="sectionNumber">01 / Problem</p>
+          <div>
+            <h2 id="problem-title">Blast radius is invisible until a test breaks.</h2>
+            <p>Executable Gherkin specs tell you what the application promises. Your compiler tells you what calls what.
+              Neither tells you in one query which user-facing rules depend on a shared helper, endpoint, or database
+              column.</p>
+          </div>
+        </header>
+
+        <div class="problemLayout">
+          <article class="problemThesis">
+            <p class="columnLabel">Two ways code mapping fails</p>
+            <h3>Blind grepping burns turns, and hand-maintained catalogs rot immediately.</h3>
+            <p>When a developer or coding agent prepares to change a Prisma column, route handler, or shared service,
+              reconstructing which user-facing rules touch it means chaining ad-hoc searches across <code>.feature</code>
+              files, step definitions, route mounts, and ORM calls.</p>
+            <p>The opposite mistake — committing generated YAML function and test catalogs into Git — turns every small
+              refactor into noisy catalog churn and fragile ID reconciliation that costs more than it saves.</p>
+          </article>
+
+          <aside class="problemQuestions" aria-labelledby="questions-title">
+            <p class="columnLabel">Before editing shared code</p>
+            <h3 id="questions-title">Five questions you should answer in one command</h3>
+            <ol>
+              <li><span aria-hidden="true">01</span>
+                <p>Which behaviors, endpoints, functions, and tables exist in this repo?</p>
+              </li>
+              <li><span aria-hidden="true">02</span>
+                <p>Which routes, functions, and tables back a specific Gherkin rule?</p>
+              </li>
+              <li><span aria-hidden="true">03</span>
+                <p>Which candidate user-facing rules could a column or function edit affect?</p>
+              </li>
+              <li><span aria-hidden="true">04</span>
+                <p>Which shared endpoints are high-fan-out hubs versus targeted paths?</p>
+              </li>
+              <li><span aria-hidden="true">05</span>
+                <p>How strongly was each link observed — static AST or runtime HTTP?</p>
+              </li>
+            </ol>
+          </aside>
+        </div>
+
+        <div class="rediscoveryBand" role="group" aria-label="Trade-off between blind search and committed catalogs">
+          <div>
+            <span>With blind grepping</span>
+            <p>Shared columns and wrapped route handlers hide indirect callers, leaving subtle cross-feature invariants
+              undiscovered until late failures.</p>
+          </div>
+          <div>
+            <span>With committed YAML catalogs</span>
+            <p>Every rename triggers catalog regeneration diffs, manual ID reconciliation, and stale pointers that drift
+              from real code.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section modelSection" id="model" aria-labelledby="model-title">
+        <header class="sectionHeader">
+          <p class="sectionNumber">02 / Model</p>
+          <div>
+            <h2 id="model-title">Five extracted layers, one gitignored local cache.</h2>
+            <p>SourceSpec reads your repository's existing files directly and stores a derived index in
+              <code>.sourcespec/cache/graph.json</code> that refreshes automatically whenever inputs change.</p>
+          </div>
+        </header>
+
+        <ol class="modelLayers" aria-label="How SourceSpec extracts the Behavior to Code graph">
+          <li>
+            <span class="modelIndex" aria-hidden="true">01</span>
+            <div>
+              <p class="columnLabel">Behavioral Specs</p>
+              <h3>Official Gherkin parsing</h3>
+              <p>Parses <code>.feature</code> files (<code>Feature</code>, <code>Rule</code>, <code>Scenario</code>,
+                <code>Scenario Outline</code>, <code>Background</code>) with <code>@cucumber/gherkin</code> and matches
+                step definitions using <code>@cucumber/cucumber-expressions</code>.</p>
+            </div>
+          </li>
+          <li>
+            <span class="modelIndex" aria-hidden="true">02</span>
+            <div>
+              <p class="columnLabel">Tests &amp; HTTP Boundaries</p>
+              <h3>Routes, steps &amp; runtime traces</h3>
+              <p>Extracts JS/TS test blocks, Cucumber steps, Next.js App Router (<code>app/api/**/route.{ts,js}</code>),
+                and Express-style routes (including <code>router.use</code> mounts), plus optional browser BDD traces in
+                <code>runtime-edges.json</code>.</p>
+            </div>
+          </li>
+          <li>
+            <span class="modelIndex" aria-hidden="true">03</span>
+            <div>
+              <p class="columnLabel">Application Logic</p>
+              <h3>TypeScript call graph</h3>
+              <p>Walks TypeScript and JavaScript functions and call edges via the TypeScript compiler API, unwrapping
+                higher-order wrappers and barrel re-exports to locate real handlers.</p>
+            </div>
+          </li>
+          <li>
+            <span class="modelIndex" aria-hidden="true">04</span>
+            <div>
+              <p class="columnLabel">Persistence Layer</p>
+              <h3>Tables &amp; columns</h3>
+              <p>Extracts Prisma models (<code>prisma/schema.prisma</code>) and decorator-based models, linking static
+                read and write field references directly to <code>Table</code> and <code>Table.column</code> nodes.</p>
+            </div>
+          </li>
+        </ol>
+
+        <aside class="storyConvention" aria-labelledby="independence-title">
+          <p class="columnLabel" id="independence-title">Methodology-agnostic by design</p>
+          <p>SourceSpec imposes <strong>no planning format, Epic IDs, or workflow skills</strong>. Use it standalone in
+            any TypeScript/JavaScript repo with Gherkin specs, or pair it optionally alongside <a
+              href="https://taylorhuston.me/sdd-skills/">Story-Driven Development (SDD)</a> or OpenSpec when codebase
+            scale makes reverse impact queries valuable.</p>
+        </aside>
+
+        <div class="changeRecord">
+          <div>
+            <p class="columnLabel">Zero committed catalogs</p>
+            <h3>Derived cache stays local and gitignored. Code and <code>.feature</code> files stay authoritative.</h3>
+          </div>
+          <p><code>.sourcespec/cache/graph.json</code> hashes relevant source files, <code>.feature</code> files, Prisma
+            schemas, and <code>runtime-edges.json</code> so queries reuse a warm cache on unchanged trees and rebuild
+            transparently the moment anything changes. Pass <code>--no-cache</code> to force a fresh extraction.</p>
+        </div>
+
+        <div class="modelEquation" role="group"
+          aria-label="Static AST plus official Gherkin plus optional runtime HTTP traces produces a deterministic investigation map">
+          <span>Static TS/JS &amp; Schema AST</span>
+          <b aria-hidden="true">+</b>
+          <span>Official Gherkin</span>
+          <b aria-hidden="true">+</b>
+          <span>Optional Runtime HTTP</span>
+          <b aria-hidden="true">=</b>
+          <strong>Deterministic Investigation Map</strong>
+        </div>
+
+        <section class="recordsGuide" aria-labelledby="queries-title">
+          <header class="recordsHeader">
+            <p class="columnLabel">Three queries, three jobs</p>
+            <div>
+              <h3 id="queries-title">Separate orientation, local structure, and reverse blast radius.</h3>
+              <p>Each query command answers one focused question with compact terminal output for humans and agents, or
+                structured <code>--json</code> for scripts.</p>
+            </div>
+          </header>
+
+          <div class="recordTypes">
+            <article class="recordType recordPlanning">
+              <p class="recordIndex">01 / Orient</p>
+              <h4><code>sourcespec list</code></h4>
+              <p>Enumerates discovered <code>behaviors</code>, <code>endpoints</code>, <code>functions</code>,
+                <code>tables</code>, and <code>tests</code>. Filter quickly with <code>--match &lt;query&gt;</code> or
+                expand truncated output with <code>--all</code>.</p>
+              <p class="recordNote">Best first command in an unfamiliar codebase or before choosing an exact
+                <code>inspect</code> / <code>impact</code> target.</p>
+            </article>
+
+            <article class="recordType recordProject">
+              <p class="recordIndex">02 / Structure</p>
+              <h4><code>sourcespec inspect</code></h4>
+              <p>Traces forward from any <code>Feature</code>, <code>Rule</code>, or <code>Scenario</code> into its
+                tests, endpoints, functions, and tables — or shows local callers, callees, and schema touches for any
+                code symbol.</p>
+              <p class="recordNote">Use when you already know the behavior or symbol and want its immediate structural
+                neighborhood.</p>
+            </article>
+
+            <article class="recordType recordChange">
+              <p class="recordIndex">03 / Blast Radius</p>
+              <h4><code>sourcespec impact</code></h4>
+              <p>Walks backward from a function, HTTP endpoint, table, or <code>Table.column</code> to surface candidate
+                user-facing <code>Rule:</code> and <code>Scenario:</code> entries to recheck.</p>
+              <p class="recordNote">Automatically summarizes noisy high-fan-out hub endpoints (pass <code>--all</code> to
+                expand hub-only rules inline).</p>
+            </article>
+          </div>
+
+          <p class="recordsSummary"><code>list</code> finds targets. <code>inspect</code> explains local structure.
+            <code>impact</code> surfaces candidate rules before you change shared code or schema.</p>
+        </section>
+      </section>
+
+      <section class="section processSection" id="commands" aria-labelledby="commands-title">
+        <header class="sectionHeader">
+          <p class="sectionNumber">03 / Commands</p>
+          <div>
+            <h2 id="commands-title">Five focused CLI commands, CLI-first by default</h2>
+            <p>Every command works directly on a target repository via <code>--app &lt;path&gt;</code> (defaulting to
+              the current directory) and supports monorepo scoping via <code>--scope &lt;dir&gt;</code>.</p>
+          </div>
+        </header>
+
+        <ol class="workflow">
+          <li>
+            <span class="stepIndex">01</span>
+            <div class="stepBody">
+              <h3>Initialize the local cache <em>(<code>sourcespec init</code>)</em></h3>
+              <p>Creates <code>.sourcespec/README.md</code>, <code>.sourcespec/.gitignore</code> (ignoring
+                <code>cache/</code>), and builds the initial graph cache. Agent skills are strictly opt-in via
+                <code>--skill</code> so CLI-only repos stay clean.</p>
+            </div>
+          </li>
+          <li>
+            <span class="stepIndex">02</span>
+            <div class="stepBody">
+              <h3>List discovered targets <em>(<code>sourcespec list</code>)</em></h3>
+              <p>Run <code>sourcespec list</code> for a compact overview across all five layers, narrow to one layer
+                (<code>behaviors</code>, <code>endpoints</code>, <code>functions</code>, <code>tables</code>,
+                <code>tests</code>), or filter with <code>--match &lt;substring&gt;</code>.</p>
+            </div>
+          </li>
+          <li>
+            <span class="stepIndex">03</span>
+            <div class="stepBody">
+              <h3>Inspect forward &amp; local structure <em>(<code>sourcespec inspect &lt;target&gt;</code>)</em></h3>
+              <p>Pass a behavior name, <code>METHOD /path</code>, function name, table, or <code>Table.column</code> to
+                see mapped steps, endpoints, functions, callers, callees, and touched schema fields with explicit edge
+                provenance.</p>
+            </div>
+          </li>
+          <li>
+            <span class="stepIndex">04</span>
+            <div class="stepBody">
+              <h3>Query reverse blast radius <em>(<code>sourcespec impact &lt;target&gt;</code>)</em></h3>
+              <p>Before editing shared business logic, an endpoint, or a database column, query candidate user-facing
+                <code>Rule:</code> and <code>Scenario:</code> entries to recheck. Hub endpoints are summarized cleanly
+                unless <code>--all</code> is supplied.</p>
+            </div>
+          </li>
+          <li>
+            <span class="stepIndex">05</span>
+            <div class="stepBody">
+              <h3>Bridge browser BDD runs <em>(optional <code>runtime-edges.json</code>)</em></h3>
+              <p>When Playwright/Cucumber tests drive your app over HTTP instead of importing server handlers directly,
+                write observed per-scenario requests into <code>.sourcespec/cache/runtime-edges.json</code> (merging by
+                <code>feature</code> path on targeted runs) so browser scenarios trace straight into server code and
+                tables.</p>
+            </div>
+          </li>
+          <li>
+            <span class="stepIndex">06</span>
+            <div class="stepBody">
+              <h3>Refresh the optional agent skill <em>(<code>sourcespec update</code>)</em></h3>
+              <p>If you opted into the thin <code>sourcespec</code> agent skill, run <code>sourcespec update</code>
+                after upgrading the CLI. It updates only the managed skill file, fails closed on local edits unless
+                <code>--force</code> is passed, and never touches unrelated skills.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section traceSection" id="provenance" aria-labelledby="provenance-title">
+        <header class="sectionHeader">
+          <p class="sectionNumber">04 / Provenance</p>
+          <div>
+            <h2 id="provenance-title">Honest edges, never false dead-code claims</h2>
+            <p>Every link in SourceSpec tells you exactly how it was derived, and the CLI refuses to overstate what
+              static or partial runtime analysis can prove.</p>
+          </div>
+        </header>
+
+        <div class="traceLayout">
+          <div class="traceStack" role="group" aria-label="Graph edge provenance tags">
+            <div class="traceRow">
+              <span class="traceType">Gherkin</span>
+              <strong>Scenario step matched to step definition</strong>
+              <code>[gherkin-match]</code>
+            </div>
+            <div class="traceRow">
+              <span class="traceType">Static HTTP</span>
+              <strong>Test or client HTTP call matched to route</strong>
+              <code>[static-http]</code>
+            </div>
+            <div class="traceRow">
+              <span class="traceType">Runtime HTTP</span>
+              <strong>Browser BDD request recorded at test time</strong>
+              <code>[observed-runtime-http]</code>
+            </div>
+            <div class="traceRow">
+              <span class="traceType">Static AST</span>
+              <strong>Compiler-resolved call or schema field touch</strong>
+              <code>[static]</code>
+            </div>
+          </div>
+
+          <aside class="evidencePanel" aria-labelledby="evidence-title">
+            <div class="panelHeading">
+              <div>
+                <p>Honest boundaries</p>
+                <h3 id="evidence-title">Investigation map, not proof</h3>
+              </div>
+              <span class="verifiedState">Deterministic</span>
+            </div>
+            <dl>
+              <div>
+                <dt>No mapped path</dt>
+                <dd>Never proves code is unused, dead, or untested</dd>
+              </div>
+              <div>
+                <dt>Hub endpoints</dt>
+                <dd>High-fan-out routes summarized by default (<code>--all</code> expands)</dd>
+              </div>
+              <div>
+                <dt>Machine output</dt>
+                <dd>Every query supports <code>--json</code> with <code>cacheHit</code></dd>
+              </div>
+            </dl>
+            <p class="panelNote">Treat SourceSpec output as a fast starting point for reading real code and running
+              focused tests — never as a substitute for verifying behavior.</p>
+          </aside>
+        </div>
+      </section>
+
+      <section class="section exampleSection" id="example" aria-labelledby="example-title">
+        <header class="sectionHeader">
+          <p class="sectionNumber">05 / Example</p>
+          <div>
+            <h2 id="example-title">Forward structure and reverse blast radius in two commands.</h2>
+            <p>This illustrative session shows how <code>inspect</code> traces a behavior down to routes and tables, and
+              how <code>impact</code> traces a schema column back to candidate user-facing rules.</p>
+          </div>
+        </header>
+
+        <div class="documentFrame">
+          <div class="documentPath">
+            <code>sourcespec inspect / sourcespec impact (illustrative CLI output)</code>
+            <span>Deterministic query pair</span>
+          </div>
+
+          <nav class="epicOutline" aria-label="Example CLI output sections">
+            <span>In this example</span>
+            <a href="#example-inspect">inspect (Behavior → Code)</a>
+            <a href="#example-impact">impact (Column → Rules)</a>
+            <a href="#example-runtime">runtime-edges.json</a>
+            <a href="#example-reading">Reading honestly</a>
+          </nav>
+
+          <article class="epicDocument markdownBody" aria-labelledby="example-cli-title">
+            <h3 class="markdownTitle" id="example-cli-title">Tracing reading-session status changes before editing</h3>
+
+            <h4 class="markdownSection" id="example-inspect">1. Forward lookup:
+              <code>sourcespec inspect "Complete a reading session"</code></h4>
+            <pre role="region" tabindex="0" aria-label="Illustrative sourcespec inspect output"><code>Behavior: Complete a reading session (features/reading-sessions.feature:18)
+  Rule: Completing a session records finishedAt and updates status
+
+  Mapped Steps [gherkin-match]:
+    - When I mark the current reading session complete (features/steps/sessions.steps.ts:42)
+
+  Mapped Endpoints [observed-runtime-http]:
+    - PATCH /api/sessions/:id (src/app/api/sessions/[id]/route.ts:14)
+
+  Reachable Functions [static]:
+    - PATCH (src/app/api/sessions/[id]/route.ts:14)
+    - completeSession (src/server/sessions.ts:51)
+    - recomputeBookStats (src/server/stats.ts:22)
+
+  Touched Tables &amp; Columns [static]:
+    - ReadSession [write: status, finishedAt]
+    - ShelfEntry [read: bookId, status]</code></pre>
+
+            <h4 class="markdownSection" id="example-impact">2. Reverse blast radius:
+              <code>sourcespec impact ReadSession.status</code></h4>
+            <pre role="region" tabindex="0" aria-label="Illustrative sourcespec impact output"><code>Impact: ReadSession.status (prisma/schema.prisma:44)
+  Direct code touches [static]:
+    - completeSession (src/server/sessions.ts:51) [write]
+    - startRereadSession (src/server/sessions.ts:89) [write]
+    - getReadingStats (src/server/stats.ts:11) [read]
+
+  Candidate Rules to recheck (via specific paths):
+    - features/reading-sessions.feature — Rule: Completing a session records finishedAt and updates status
+      path: ReadSession.status ← completeSession ← PATCH /api/sessions/:id [observed-runtime-http]
+    - features/rereads.feature — Rule: Starting a re-read creates a new active session without overwriting history
+      path: ReadSession.status ← startRereadSession ← POST /api/books/:id/reread [observed-runtime-http]
+    - features/stats.feature — Rule: Finished books count once regardless of multiple completed sessions
+      path: ReadSession.status ← getReadingStats ← GET /api/stats [observed-runtime-http]
+
+  Summarized hub endpoints (pass --all to expand):
+    - GET /api/books (shared across 14 scenarios; 11 hub-only rules hidden)</code></pre>
+
+            <h4 class="markdownSection" id="example-runtime">3. Optional browser runtime bridge
+              (<code>.sourcespec/cache/runtime-edges.json</code>)</h4>
+            <pre role="region" tabindex="0" aria-label="Illustrative runtime-edges.json payload"><code>{
+  "version": 1,
+  "generatedAt": "2026-12-16T00:00:00.000Z",
+  "scenarios": [
+    {
+      "feature": "features/reading-sessions.feature",
+      "scenario": "Complete a reading session",
+      "requests": [
+        { "method": "PATCH", "path": "/api/sessions/sess_123", "status": 200 }
+      ]
+    }
+  ]
+}</code></pre>
+
+            <h4 class="markdownSection" id="example-reading">4. Interpreting results honestly</h4>
+            <ul>
+              <li><strong>Targeted rechecks:</strong> <code>impact ReadSession.status</code> narrows attention to the
+                specific rules that read or write <code>status</code> without drowning the output in every scenario that
+                loads <code>GET /api/books</code>.</li>
+              <li><strong>Per-feature merge:</strong> When a single <code>.feature</code> file runs during iteration,
+                merging by <code>feature</code> path keeps runtime edges from other features intact.</li>
+              <li><strong>Honest limits:</strong> If a route or helper shows no mapped rules, verify with code search
+                and tests before assuming it is unused.</li>
+            </ul>
+          </article>
+        </div>
+
+        <p class="exampleNote">Small apps are easy to grep by hand; SourceSpec earns its keep as shared tables, route
+          handlers, and multi-feature invariants grow across dozens of scenarios.</p>
+      </section>
+
+      <section class="implementationBreak" id="implementation" aria-labelledby="implementation-title">
+        <p class="sectionNumber">Part 02 / CLI &amp; Package</p>
+        <div>
+          <h2 id="implementation-title">How the SourceSpec CLI package works</h2>
+          <p>Everything above is the graph model. Below is the standalone <code>@sourcespec/cli</code> package
+            (<code>0.1.0</code>): a local TypeScript CLI with zero committed catalogs and one optional thin agent skill.</p>
+        </div>
+      </section>
+
+      <section class="section toolchainSection" id="toolchain" aria-labelledby="toolchain-title">
+        <header class="sectionHeader">
+          <p class="sectionNumber">06 / Package</p>
+          <div>
+            <h2 id="toolchain-title">CLI-first — with one strictly opt-in agent skill</h2>
+            <p>Install the CLI locally into <code>~/.sourcespec/bin/sourcespec</code>, run <code>sourcespec init</code>
+              in any TypeScript/JavaScript repository, and opt into <code>--skill</code> only if you want coding agents
+              guided on when to query it.</p>
+          </div>
+        </header>
+
+        <section class="defaultLayout" aria-labelledby="default-layout-title">
+          <div class="defaultLayoutHeader">
+            <p class="columnLabel">Repository filesystem layout</p>
+            <div>
+              <h3 id="default-layout-title">One tiny gitignored cache folder; zero committed generated YAML.</h3>
+              <p>Running <code>sourcespec init</code> writes only a short <code>.sourcespec/README.md</code>, a
+                <code>.sourcespec/.gitignore</code> ignoring <code>cache/</code>, and the initial local graph cache. Your
+                existing <code>features/</code>, source code, and Prisma schema stay untouched.</p>
+            </div>
+          </div>
+
+          <div class="recordTypes implementationRecords">
+            <article class="recordType recordPlanning implementationRecord">
+              <p class="recordIndex">01 / Local Cache &amp; Bridge</p>
+              <h4>Managed by <code>sourcespec init</code></h4>
+              <pre role="region" tabindex="0" aria-label="SourceSpec local cache layout"><code>&lt;repo&gt;/.sourcespec/
+  README.md                  # short CLI reference
+  .gitignore                 # ignores cache/
+  cache/                     # gitignored local state
+    graph.json               # auto-refreshed graph
+    runtime-edges.json       # optional browser traces</code></pre>
+              <p class="recordNote">Nothing inside <code>.sourcespec/cache/</code> is committed. Cache entries
+                invalidate automatically whenever inputs change.</p>
+            </article>
+
+            <article class="recordType recordProject implementationRecord">
+              <p class="recordIndex">02 / Extracted Inputs</p>
+              <h4>Your existing application files</h4>
+              <pre role="region" tabindex="0" aria-label="Application inputs read by SourceSpec"><code>&lt;repo&gt;/
+  features/
+    *.feature                # Gherkin behaviors
+  src/                       # TS/JS code, routes, tests
+  prisma/
+    schema.prisma            # optional Prisma schema</code></pre>
+              <p class="recordNote">SourceSpec reads existing specs, code, tests, and schemas read-only. Use
+                <code>--scope &lt;dir&gt;</code> to narrow extraction inside a monorepo.</p>
+            </article>
+
+            <article class="recordType recordChange implementationRecord">
+              <p class="recordIndex">03 / Optional Agent Skill</p>
+              <h4>Opt-in via <code>sourcespec init --skill</code></h4>
+              <pre role="region" tabindex="0" aria-label="Optional SourceSpec agent skill layout"><code>&lt;repo&gt;/.agents/skills/
+  sourcespec/
+    SKILL.md                 # thin CLI usage guide</code></pre>
+              <p class="recordNote">Strictly opt-in and completely independent of SDD. Refresh later with
+                <code>sourcespec update</code> without touching unrelated skills.</p>
+            </article>
+          </div>
+        </section>
+
+        <div class="packageLayers">
+          <div class="packageLayersHeading">
+            <p class="columnLabel">Clean separation of concerns</p>
+            <h3>Deterministic CLI engine. One optional thin skill. Zero workflow lock-in.</h3>
+          </div>
+          <div class="toolchainGrid">
+            <section class="toolColumn" aria-labelledby="cli-title">
+              <div class="columnLabel">Core package</div>
+              <h3 id="cli-title"><code>@sourcespec/cli</code></h3>
+              <ul>
+                <li>Requires <strong>Node.js 24+</strong> and <strong>pnpm</strong> for local checkout builds</li>
+                <li>Uses official <code>@cucumber/gherkin</code> + <code>@cucumber/cucumber-expressions</code> parsers</li>
+                <li>Uses the TypeScript compiler API with HOF and barrel-export unwrapping</li>
+                <li>Extracts Next.js App Router, Express-style routes, Prisma/decorator models, and JS/TS tests</li>
+                <li>Supports <code>--app</code>, <code>--scope</code>, <code>--match</code>, <code>--all</code>,
+                  <code>--json</code>, and <code>--no-cache</code></li>
+                <li>Verified by its own executable Cucumber BDD suite (<code>cli/features/*.feature</code>)</li>
+              </ul>
+            </section>
+            <section class="toolColumn" aria-labelledby="skills-title">
+              <div class="columnLabel">Optional agent layer</div>
+              <h3 id="skills-title">1 Thin Skill (<code>sourcespec</code>)</h3>
+              <ul>
+                <li><strong>Opt-in only:</strong> omitted by default during <code>sourcespec init</code>; add with
+                  <code>sourcespec init --skill</code></li>
+                <li>Teaches agents when to run <code>list</code>, <code>inspect</code>, and <code>impact</code></li>
+                <li>Documents provenance tags and forbids claiming dead/untested code from missing edges</li>
+                <li>Explains the optional per-feature <code>runtime-edges.json</code> merge protocol for browser BDD</li>
+                <li>Refreshed safely with <code>sourcespec update</code> (fails closed on local edits unless
+                  <code>--force</code>)</li>
+                <li>Zero SDD or planning skills bundled — SDD stays in its own independent package</li>
+              </ul>
+            </section>
+          </div>
+        </div>
+
+        <section class="implementationWorkflow" aria-labelledby="implementation-workflow-title">
+          <div class="referenceHeading">
+            <p class="columnLabel">Task to command</p>
+            <div>
+              <h3 id="implementation-workflow-title">Every structural question maps to one command.</h3>
+              <p>Run commands directly from your shell, CI scripts (<code>--json</code>), or through a coding agent.</p>
+            </div>
+          </div>
+          <ol class="workflowMap">
+            <li><span>01</span><strong>Initialize <code>.sourcespec/</code> and warm the cache</strong><code>sourcespec init</code>
+            </li>
+            <li><span>02</span><strong>Also install the thin agent skill</strong><code>sourcespec init --skill</code>
+            </li>
+            <li><span>03</span><strong>Find matching behaviors, routes, or tables</strong><code>sourcespec list --match &lt;q&gt;</code>
+            </li>
+            <li><span>04</span><strong>Trace a behavior or symbol's local graph</strong><code>sourcespec inspect &lt;target&gt;</code>
+            </li>
+            <li><span>05</span><strong>Find candidate rules to recheck before editing</strong><code>sourcespec impact &lt;target&gt;</code>
+            </li>
+            <li><span>06</span><strong>Refresh an installed SourceSpec skill</strong><code>sourcespec update</code>
+            </li>
+          </ol>
+          <p class="referenceNote"><code>sourcespec init</code> and <code>sourcespec update</code> fail closed if a
+            managed file was edited locally unless <code>--force</code> is supplied, and refuse to write through
+            symlinks or touch unrelated skills.</p>
+        </section>
+
+        <div class="commandBlock">
+          <div class="commandHeader">
+            <span>Install locally from checkout (Node.js 24+ &amp; pnpm)</span>
+            <button class="copyButton" id="copy-command" type="button"
+              data-copy="pnpm --dir cli install --frozen-lockfile && node cli/scripts/install-local.mjs"
+              aria-label="Copy SourceSpec local install command">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+              </svg>
+              <span aria-live="polite">Copy</span>
+            </button>
+          </div>
+          <pre><code><span class="prompt">$</span> git clone https://github.com/TaylorHuston/sourcespec-dev.git
+<span class="prompt">$</span> cd sourcespec-dev
+<span class="prompt">$</span> pnpm --dir cli install --frozen-lockfile &amp;&amp; node cli/scripts/install-local.mjs
+
+<span class="prompt">#</span> Then inside any TypeScript/JavaScript repository:
+<span class="prompt">$</span> ~/.sourcespec/bin/sourcespec init
+<span class="prompt">$</span> ~/.sourcespec/bin/sourcespec list
+<span class="prompt">$</span> ~/.sourcespec/bin/sourcespec impact &lt;Table.column|function|endpoint&gt;</code></pre>
+          <p class="commandNote"><strong>Methodology-agnostic:</strong> installs only under
+            <code>~/.sourcespec/</code> without modifying your shell config. Pairs optionally with <a
+              href="https://taylorhuston.me/sdd-skills/">Story-Driven Development</a>. <a
+              href="https://github.com/TaylorHuston/sourcespec-dev/blob/main/CHANGELOG.md">See 0.1.0 changelog <span
+                aria-hidden="true">→</span></a></p>
+        </div>
+      </section>
+
+      <section class="closingBand" aria-labelledby="closing-title">
+        <p class="sectionNumber">The North Star</p>
+        <h2 id="closing-title">Know what a change can touch — honestly.</h2>
+        <p>Extract real links from real specs, code, schemas, and tests into a local gitignored cache, label every edge
+          with its provenance, and never pretend a graph is proof.</p>
+        <a href="https://github.com/TaylorHuston/sourcespec-dev">Continue to the repository documentation <span
+            aria-hidden="true">→</span></a>
+      </section>
+    </main>
+  </div>
+
+  <footer class="siteFooter">
+    <span>SourceSpec</span>
+    <span>0.1.0 — Standalone Behavior ↔ Code graph CLI. Honest investigation maps, zero committed catalogs.</span>
+    <a href="https://github.com/TaylorHuston/sourcespec-dev">GitHub repository</a>
+  </footer>
+</body>
+
+</html>

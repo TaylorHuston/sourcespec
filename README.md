@@ -1,75 +1,105 @@
 # SourceSpec
 
-SourceSpec is an experiment in describing **what an application currently does and where to investigate how it does it**. It connects user-facing goals and concrete Requirements to curated code and test pointers without requiring a particular development process. The format is still being tested against a small local application; it is not a claim that documentation alone proves the app works.
+SourceSpec is a standalone, deterministic **Behavior ↔ Code graph CLI** for TypeScript and JavaScript applications. It builds an automatic, gitignored local index connecting executable Gherkin specs (`features/*.feature`), tests, HTTP endpoints, functions, and database tables/columns so humans and coding agents can trace structure and blast radius without maintaining committed YAML catalogs.
 
-The repository is public, but it is a playground, not a production-ready specification or service. This is conceptually related to but technically separate from my [Story Driven Development](https://github.com/TaylorHuston/sdd-skills) workflow.
+SourceSpec is **methodology-agnostic** and technically independent of [Story-Driven Development (SDD)](https://github.com/TaylorHuston/sdd-skills), OpenSpec, or any planning workflow. This repository is an active `0.1.0` tool and playground — see [CHANGELOG.md](CHANGELOG.md) for current release details.
 
-## The experiment
+## What it does
 
-The [todo example](example-apps/example-todo/README.md) keeps these concerns separate:
+- **Zero committed catalogs:** SourceSpec builds and auto-refreshes a local gitignored cache at `.sourcespec/cache/graph.json`. Nothing generated needs to be committed or reconciled by hand.
+- **Forward & local inspection (`inspect`):** Trace from a Gherkin `Feature` / `Rule` / `Scenario` down to step definitions, endpoints, functions, and touched tables — or inspect local callers, callees, and schema touches around any symbol.
+- **Reverse blast radius (`impact`):** Given a function, HTTP endpoint, table, or `Table.column`, surface candidate user-facing `Rule:` / `Scenario:` entries to recheck before editing. High-fan-out hub endpoints are summarized by default and expandable with `--all`.
+- **Fast discovery (`list`):** Enumerate discovered `behaviors`, `endpoints`, `functions`, `tables`, or `tests`, with substring filtering via `--match`.
+- **Honest provenance:** Every link reports how it was derived (`[static]`, `[static-http]`, `[observed-runtime-http]`, `[gherkin-match]`). **"No mapped path" never proves code is unused or untested** — dynamic dispatch, indirect clients, or unrun browser scenarios can still exercise it.
 
-| Record | Location | Purpose |
-| --- | --- | --- |
-| Behavioral specification | [`features/`](example-apps/example-todo/features/) | Gherkin `.feature` files use User Story framing, Rules and executable Given/When/Then Scenarios. Step definitions and test support connect examples to checks against the app. |
-| Shared schemas | `~/.sourcespec/schema/` | Installed from [`schema/`](schema/) alongside the CLI; validation uses these files, not app-owned copies. |
-| Function and test catalogs | [`.sourcespec/catalogs/`](example-apps/example-todo/.sourcespec/catalogs/) | Readable lexical IDs for app-owned functions (`fn:<file>#<owner.function>`) and catalog IDs for intended checks. Collisions and context-free anonymous functions use explicit position-dependent UTF-16 range suffixes; moves and collisions require link review. Generated functions identify their owning source as application, test, tooling, or unclassified; this does not make test helpers runnable tests. The test catalog uses readable lexical IDs from test files, suites, and titles, with reviewed descriptions and kinds. |
-| HTTP operation map | [`.sourcespec/operations/`](example-apps/example-todo/.sourcespec/operations/) | Links OpenAPI operation IDs to shared runtime mounts, handlers, and intended tests. [`openapi.yaml`](example-apps/example-todo/openapi.yaml) owns HTTP methods, paths, payloads, and responses. |
-| Data-model map and physical catalog | [`.sourcespec/data-models/`](example-apps/example-todo/.sourcespec/data-models/) and [`.sourcespec/catalogs/data-model-catalog.yaml`](example-apps/example-todo/.sourcespec/catalogs/data-model-catalog.yaml) | The authored map explains table purposes and relationships; the SQLite-generated catalog inventories columns, keys, indexes, and DDL from a disposable database. The app's DDL remains authoritative. |
-
-The todo app's [`private-account-access.feature`](example-apps/example-todo/features/private-account-access.feature) and [`manage-tasks.feature`](example-apps/example-todo/features/manage-tasks.feature) describe account access, task isolation and task management. Run `npm run bdd` in that app to execute its Scenarios.
-
-Gherkin replaces the todo app's earlier Markdown Stories and YAML Requirements. YAML Requirements remain supported elsewhere, including [`cli/.sourcespec/requirements/`](cli/.sourcespec/requirements/); this experiment does not require all owners to migrate. [`schema/`](schema/) contains the evolving YAML templates, including the [Requirements schema](schema/requirements.yaml). [`cli/`](cli/README.md) installs those templates into `~/.sourcespec/schema/`, generates app-owned function and test inventories, and checks authored Requirements against the installed schemas. [`skills/`](skills/README.md) contains thin catalog instructions and a minimal change-planning pilot. [`sourcespec-devlog.md`](sourcespec-devlog.md) is an informal experiment log, not normative documentation.
-
-## CLI and skills inventory
-
-The [`@sourcespec/cli`](cli/package.json) package contains TypeScript/JavaScript catalog adapters, a SQLite schema adapter, and a language-neutral Requirement checker. Install its dependencies with `pnpm --dir cli install --frozen-lockfile`, then run `node cli/scripts/install-local.mjs` to install `~/.sourcespec/bin/sourcespec` and six shared schemas (`data-model-catalog`, `data-models`, `functions`, `operations`, `requirements`, `tests`) under `~/.sourcespec/schema/`. This explicit installation does not change `PATH` or copy schemas into an app. Run `pnpm --dir cli build`, `pnpm --dir cli typecheck`, or `pnpm --dir cli test` for package development; see the [CLI guide](cli/README.md) for checkout-local invocations and installation safeguards.
-
-| CLI command | Actions | Owner and result |
-| --- | --- | --- |
-| `sourcespec sspc-functions` | `probe`, `write`, `check`, `locations` | Inventories all owned TypeScript/JavaScript callable definitions, including callbacks in app source, tests, and config. `probe` reports scope and identity issues without writing; `write` creates or refreshes `.sourcespec/catalogs/functions-catalog.yaml`; `check` detects stale or malformed inventories. |
-| `sourcespec sspc-tests` | `write`, `check` | Inventories statically named test declarations and suites in one app, writing or checking `.sourcespec/catalogs/tests-catalog.yaml`. It has no `probe` action; helpers remain function-catalog entries, not test declarations. |
-| `sourcespec sspc-data-models` | `probe`, `write`, `check` | Inventories SQLite tables, columns, keys, and indexes from an existing schema-only database supplied with `--sqlite /absolute/path/to/disposable.sqlite`. `write` creates `.sourcespec/catalogs/data-model-catalog.yaml`; `check` detects drift and validates authored data-model maps and their physical references. It does not read rows or initialize the app. |
-| `sourcespec sspc-requirements` | `check` | Validates authored `.sourcespec/requirements/*.yaml` records against installed schemas and resolves function/test catalog IDs. It does not generate Requirements, semantic links, or test results. |
-
-Pass `--app /absolute/path/to/app` to each command. The data-model command additionally requires `--sqlite` pointing to a disposable database initialized by the app (the todo scripts create and remove one for every run); it refuses views, triggers, or virtual tables rather than silently omitting them. Only `sspc-functions` also accepts `--project /absolute/path/to/repo --scope <relative-owned-directory|@root>` for projects with shared configuration; `@root` inventories direct root tooling, not sibling apps. The three inventory commands accept `--force` **only with `write`**: it replaces the previous catalog, discards curated metadata and old IDs, and never repairs authored links. Normal writes fail closed on removed or ambiguous identities. Review the source, generated diff, and affected links before any forced replacement.
-
-The [skills guide](skills/README.md) covers six skills for Idea development, behavioral Change proposals, Implementation Briefs, and ADRs. They carry templates and stop before execution. The three catalog skills below wrap the CLI without bundling generators, schemas, or dependencies:
-
-| Skill | Purpose |
-| --- | --- |
-| [`sspc-functions-catalog`](skills/sspc-functions-catalog/SKILL.md) | Choose and probe one owned function scope, write/check its complete inventory, then review lexical IDs, source scopes, type hints, and any identity churn. |
-| [`sspc-tests-catalog`](skills/sspc-tests-catalog/SKILL.md) | Write/check one app's test declarations, then review titles, intended-check links, descriptions, and inferred or unclassified test kinds. |
-| [`sspc-data-model-catalog`](skills/sspc-data-model-catalog/SKILL.md) | Initialize a disposable SQLite schema through the app, probe/write/check its physical catalog, then review IDs and authored table and relationship references. |
-
-There is no separate Requirement skill or CLI writer, and no CLI command for operation maps. The data-model map remains authored; the SQLite catalog and map checks do not generate semantic relationships. The shared operation schema is a template, not a generated catalog. The [CLI guide](cli/README.md) points to its own executable Gherkin, remaining YAML Requirements, and catalogs.
-
-## Try the example
-
-Node.js **26+** is required for the example's built-in `node:sqlite` database. It uses npm and runs entirely on your machine; no external service is required.
+## CLI Commands
 
 ```bash
-cd example-apps/example-todo
-npm ci
-npm test
-npm run build
-npm run dev
+# Discover targets in a repository (all kinds, or one specific kind)
+sourcespec list [behaviors|endpoints|functions|tables|tests] [--match <query>] [--all] [--json]
+
+# Inspect structure (Behavior -> Code, or local neighbors of a symbol/endpoint/table)
+sourcespec inspect <target> [--app <path>] [--scope <dir>] [--json] [--no-cache]
+
+# Reverse blast radius (Code/Endpoint/Table.column -> candidate user-facing Rules)
+sourcespec impact <target> [--app <path>] [--scope <dir>] [--all] [--json] [--no-cache]
+
+# Initialize .sourcespec/ (README, .gitignore, initial cache) — optionally add the thin agent skill
+sourcespec init [--app <path>] [--skill] [--skills-dir <dir>] [--force]
+
+# Refresh an installed SourceSpec agent skill without touching unrelated skills
+sourcespec update [--app <path>] [--skills-dir <dir>] [--force]
 ```
 
-Open the local URL printed by Vite. Register a local account, then add, complete, reopen, and remove tasks. The SQLite database at `.data/todos.sqlite` is ignored by Git; do not use a password from a real account. See the [example README](example-apps/example-todo/README.md) for authentication, migration, and local-server details. The example is loopback-only and is **not production-hardened**.
+See [cli/README.md](cli/README.md) for full flag descriptions, exit codes, and cache/runtime-edge formats.
 
-Useful checks from the example app directory:
+## What the graph extracts (`0.1.0`)
 
-- Install the CLI to populate `~/.sourcespec/schema/` before running app checks. `npm run data-model:probe`, `npm run data-model:refresh`, and `npm run data-model:check` use a fresh, temporary SQLite database, not your saved tasks. The todo app's `npm run bdd` executes its Gherkin specification; owners still using YAML Requirements can use the CLI's `sspc-requirements check` command. `npm run tests-catalog:check` independently compares JavaScript/TypeScript test declarations (including suites) and lexical IDs with the test catalog.
-- Install the [CLI](cli/README.md) from this checkout. `npm run catalog:check` and `npm run tests-catalog:check` check the catalogs using the installed shared schemas; the function check covers all app-owned function definitions, including anonymous callbacks, config, and test functions, and requires one blank line between entries. Run `npm run catalog:refresh` after code edits or spacing fixes and review ID reconciliation. For test-declaration changes, run `npm run tests-catalog:refresh` and review curated metadata and intended-check links.
-- `npm test` runs function/test catalog and data-model checks, the example's component/API/contract tests, and Cucumber BDD Scenarios. `npm run build` runs the catalog/data-model checks, type-checks, and builds the client; it does not execute the BDD suite.
+| Layer | How SourceSpec discovers it |
+| --- | --- |
+| **Behaviors** | Parses `.feature` files (`Feature`, `Rule`, `Scenario`, `Scenario Outline`, `Background`) with `@cucumber/gherkin` and matches step definitions with `@cucumber/cucumber-expressions`. |
+| **Tests** | Statically inventories JS/TS test blocks (`describe`/`test`/`it`) and Cucumber step definitions (`Given`/`When`/`Then`). |
+| **HTTP Endpoints** | Extracts Next.js App Router (`app/api/**/route.{ts,js}`) and Express-style `router.<method>` / `app.<method>` routes (including `router.use` mounts and HOF/barrel-wrapped handlers). |
+| **Functions** | Walks TypeScript/JavaScript call graphs via the TypeScript compiler API. |
+| **Tables & Columns** | Extracts Prisma models (`prisma/schema.prisma` or `schema.prisma`) and decorator-based models, plus static read/write field references. |
+| **Browser BDD HTTP Bridge *(optional)*** | Reads `.sourcespec/cache/runtime-edges.json` emitted during Playwright/Cucumber runs to connect browser scenarios to observed server endpoints (`[observed-runtime-http]`). |
 
-These checks establish **shape, discoverability, and some tested behavior**, not that a Requirement's prose matches reality. `implementedBy` is an investigation map, not an exhaustive call graph; `verifiedBy` identifies intended tests, not their results. A missing SourceSpec link does not prove code is absent, unused, or safe to remove. Assess consequential claims against the code and focused running tests.
+## Optional Browser BDD Runtime Bridge
 
-## Conventions and scope
+When end-to-end browser tests (such as Playwright + Cucumber) drive an application over HTTP rather than importing server functions directly, record observed requests per scenario into `.sourcespec/cache/runtime-edges.json`:
 
-- `.sourcespec/` describes the **current application**. Planned or in-progress behavior belongs in a separate Change proposal, not the accepted current-state `.feature` or YAML baseline; do not add lifecycle `status` fields to YAML Requirements.
-- Requirement YAML uses kebab-case filenames matching `id`; its `scenarios` have stable IDs and nonempty list-form `given`, `when`, and `then`. Schema-defined fields such as `implementedBy` retain their casing. The todo app instead expresses User Story context in its Gherkin Feature descriptions.
-- Shared Requirements express independent guarantees, not a reason to duplicate the same normative rule in every Story. A Story can also refer to operations and data models without redefining their contracts.
-- SourceSpec is independent of SDD and OpenSpec. No generator for Requirements or mappings, automatic semantic verification, or full-repository orphan analysis is implemented here. The Requirement checker validates authored records and static references, not meaning.
+```json
+{
+  "version": 1,
+  "generatedAt": "2026-12-16T00:00:00.000Z",
+  "scenarios": [
+    {
+      "feature": "features/books.feature",
+      "scenario": "Add a book to a shelf",
+      "requests": [
+        { "method": "POST", "path": "/api/books", "status": 201 }
+      ]
+    }
+  ]
+}
+```
 
-For work in this repository, read [`AGENTS.md`](AGENTS.md) for local boundaries, verification, and Git safety. Contributions should preserve the experimental distinctions above rather than treating the example as a finished standard.
+When running a single targeted `.feature` file, **merge** updates by `feature` path rather than overwriting the file so `inspect` and `impact` retain runtime edges for other features.
+
+## Optional Agent Skill
+
+SourceSpec is CLI-first and works without any agent skill. If you want coding agents to know when and how to query it, install the single thin skill ([skills/sourcespec/SKILL.md](skills/sourcespec/SKILL.md)) explicitly:
+
+```bash
+sourcespec init --skill
+```
+
+Refresh it later with `sourcespec update`. See [skills/README.md](skills/README.md) for details.
+
+## Local Installation & Development
+
+Requires **Node.js 24+** and **pnpm**.
+
+```bash
+# Install CLI dependencies and run checks (typecheck + unit + Cucumber BDD suite)
+pnpm --dir cli install --frozen-lockfile
+pnpm --dir cli typecheck
+pnpm --dir cli test
+
+# Install the local executable to ~/.sourcespec/bin/sourcespec
+node cli/scripts/install-local.mjs
+```
+
+The installer writes only into `~/.sourcespec/` and does not modify your shell configuration. Run `~/.sourcespec/bin/sourcespec` directly or add `~/.sourcespec/bin` to your `PATH`.
+
+## Repository Layout
+
+```text
+cli/                    # @sourcespec/cli TypeScript source, BDD suite (cli/features/), and tests
+skills/sourcespec/      # Single optional thin agent skill
+site/                   # Zero-build static GitHub Pages guide (deployed via .github/workflows/pages.yml)
+CHANGELOG.md            # Version history (0.1.0)
+AGENTS.md               # Repository guide for coding assistants
+```
+
+The repository also retains earlier experimental artifacts (`example-apps/`, `experiments/`, and `schema/`) as historical reference while the CLI evolves.

@@ -1,45 +1,57 @@
-# SourceSpec repository guide
+# SourceSpec Repository Guide
 
-This public repository is an experimental, local-first SourceSpec playground. It is **not** an SDD-managed application or a production deployment. Read the root [`README.md`](README.md), then the [todo example README](example-apps/example-todo/README.md) and the files relevant to your task. Keep private workspace planning outside this repository; public docs should describe the project as it exists here.
+Guidance for assistants working in this repository.
 
-## Git and working-tree safety
+## Purpose
 
-- `spaces/sourcespec/` is its own Git repository, separate from the parent workspace. Confirm the repository, branch, status, and relevant diffs before changing or reporting on files. Protect unrelated and untracked work.
-- `main` is the current working branch. This repository overrides the workspace's default `develop`/work-branch and SDD delivery policies. Changes may be made on `main`, but **do not commit unless Taylor explicitly requests it**; do not push, create branches, merge, deploy, or release without separate explicit authorization.
-- Before any approved commit, inspect the exact staged scope. Never include `.env*`, credentials, SQLite data, `node_modules/`, `dist/`, or other runtime state. Do not amend, rebase, or discard existing work without permission.
-- Keep experiments small and avoid adding SDD configuration, OpenSpec dependencies, publication steps, or broad architecture changes without an explicit request.
+SourceSpec (`@sourcespec/cli`, `0.1.0`) is a standalone, public, local-first CLI that builds and queries a deterministic **Behavior ↔ Test ↔ Endpoint ↔ Function ↔ Table** graph for TypeScript/JavaScript repositories, alongside one optional thin agent skill (`skills/sourcespec/SKILL.md`).
 
-## SourceSpec boundaries
+Keep SourceSpec **methodology-agnostic and independent of SDD**: do not add SDD workflows, planning skills, or workflow coupling into `sourcespec init`, `sourcespec update`, or `skills/sourcespec/`.
 
-- `.sourcespec/` describes the **current app**, not planned or partially implemented changes. Methodology-specific planning and future work belong outside it. Absence from a SourceSpec record does **not** establish that code is absent or dead.
-- [`schema/requirements.yaml`](schema/requirements.yaml) is installed in `~/.sourcespec/schema/requirements.yaml`, which the CLI actually validates. It defines current-state `SHALL` Requirements with stable kebab-case IDs and named GIVEN/WHEN/THEN Scenarios. Write `given`, `when`, and `then` as nonempty lists. Do not introduce `status` or an `implementation:` wrapper. A Requirement may be shared by multiple Stories; avoid copying the same normative guarantee into several Requirements just to satisfy Story boundaries.
-- [`example-apps/example-todo/features/`](example-apps/example-todo/features/) owns the todo app's current-state behavioral specification: Gherkin Feature/User Story narratives, Rules and executable Given/When/Then Scenarios. Keep domain behavior free of code symbols, file paths and SQL; step definitions and test support own the executable interpretation. The earlier Markdown Stories and YAML Requirements were replaced in this app; do not reintroduce a parallel authored baseline.
-- YAML Requirements remain supported for other owners, including `cli/.sourcespec/requirements/`. Follow each app's actual declared format; neither the behavioral Change pilot nor the catalog CLI requires every app to adopt the same representation.
-- `implementedBy` is a **curated investigation pointer**, not an exhaustive call trace or proof of implementation. `verifiedBy` names **intended checks**, not evidence that they pass or fully cover the Scenario. Function catalog entries without Requirement links are not automatically unused; review behavior and code before making such claims.
+## Read First
 
-## Sources of truth and files
+- [README.md](README.md) — overview, supported layers, commands, and local setup.
+- [cli/README.md](cli/README.md) — CLI flags, cache/runtime-edge contract, installation, and tests.
+- [CHANGELOG.md](CHANGELOG.md) — release history.
+- [skills/README.md](skills/README.md) — optional thin agent skill packaging.
 
-| Concern | Owner and rule |
-| --- | --- |
-| Todo behavioral specification | `example-apps/example-todo/features/*.feature` owns Features, Rules and Scenarios; `npm run bdd` executes them through step definitions and test support. Static JS/TS test catalogs do not inventory Gherkin Scenarios. |
-| YAML Requirement/Scenario shape | For owners still using YAML Requirements, root `schema/requirements.yaml` supplies the template; installed `~/.sourcespec/schema/requirements.yaml` governs CLI validation of shape, IDs, and catalog references. Link discovery is not semantic proof. |
-| HTTP contract | The app-root `example-apps/example-todo/openapi.yaml` owns methods, paths, payloads, and responses. `.sourcespec/operations/local-http.yaml` links operation IDs to runtime mounts, handlers, and tests without repeating the contract. |
-| Persistent storage | `example-apps/example-todo/server/todo-store.ts` owns SQLite DDL and access. `.sourcespec/data-models/local-todo.yaml` describes table purposes, relationships, and representations; the generated `.sourcespec/catalogs/data-model-catalog.yaml` inventories physical schema from a disposable database. Never read or commit user rows. |
-| Function inventory | `.sourcespec/catalogs/functions-catalog.yaml` is generated by `cli/` and covers **every app-owned function definition**, including anonymous callbacks in runtime, config, and tests. Imported dependencies and repository-level tools are outside its scope. |
-| Test inventory | `.sourcespec/catalogs/tests-catalog.yaml` uses readable `test:<file>#<suite.test-title>` IDs generated from static declarations; review IDs, descriptions, and kinds before using its links. Catalog links are not test-run results. |
+## Git & Working-Tree Safety
 
-Install the CLI explicitly via `cli/scripts/install-local.mjs` to place shared schemas under `~/.sourcespec/schema/`. The CLI reads those installed schemas for all checks and writes, not app-local copies. The installer refuses to overwrite differing schemas; review updates deliberately. Catalog YAML separates each consecutive function entry with one blank line. JSON Schema validates parsed records, while `catalog:check` enforces the serialized spacing. Required `sourceScope` classifies the owning source as `application`, `test`, `tooling`, or `unclassified`; it does not turn a callback into a test declaration. The TypeScript adapter uses path conventions and preserves reviewed overrides; other languages require their own adapters. Function IDs are readable project-relative lexical paths (`fn:<file>#<owner.function>`), not hashes. Function `location` is a file path, not an offset; `context` is a searchable hint for anonymous functions. Only ambiguous paths or context-free callbacks use explicit position-dependent UTF-16 range suffixes. Moves, renames, new collisions, and range shifts require link review; never transfer authored links automatically. Do not edit the generated catalog by hand. Do not prune IDs until reviewing removed functions and references.
+- This directory is its own Git repository, separate from any parent workspace. Confirm the branch, status, and diffs before modifying or reporting on files.
+- **Do not commit, push, amend, rebase, branch, merge, tag, or release** unless the user explicitly asks in the current conversation.
+- Never commit `.env*`, credentials, `node_modules/`, `cli/dist/`, `cli/assets/`, SQLite databases, or `.sourcespec/cache/` runtime state.
+- Keep private workspace planning outside this public repository.
 
-## Planning skills
+## Repository Shape
 
-See the [SourceSpec skills guide](skills/README.md) for Idea documents, behavioral Change proposals, Implementation Briefs, and ADRs. Keep proposed behavior separate from the accepted baseline and technical handoff separate from implementation authority. Keep populated private planning out of this public repository and keep installed skill copies synchronized with their source directories.
+```text
+cli/
+  src/
+    sourcespec.ts       # CLI entrypoint (list, inspect, impact, init, update)
+    init.ts             # CLI-first init/update with opt-in --skill
+    graph/              # TS/JS extractor, Prisma parser, official Gherkin parser, cache, query/impact
+  features/             # Executable Cucumber BDD specifications for CLI behavior
+  test/                 # Graph unit tests and BDD step definitions
+  scripts/              # Local installer (install-local.mjs), asset copy, BDD runner
+skills/
+  sourcespec/           # Single optional thin agent skill (SKILL.md)
+site/                   # Zero-build static GitHub Pages guide
+CHANGELOG.md            # Version history
+```
 
-## Change and verification workflow
+Retained historical/experimental material (`example-apps/`, `experiments/`, `schema/`) should be left untouched unless explicitly requested.
 
-1. From `example-apps/example-todo/`, inspect the affected app source, tests, OpenAPI contract, SourceSpec records, and catalog entries. Prefer the smallest change consistent with current behavior. Schema-defined YAML field names keep their casing; filenames are kebab-case.
-2. Install the CLI and shared schemas from `cli/` first (see [`cli/README.md`](cli/README.md)). After changing app-owned code, run `npm run catalog:refresh` and review its diff before `npm run catalog:check`. Normal writes fail closed on removed or renamed IDs; use separately reviewed one-off reconciliation when preserving curated metadata or links. The explicitly destructive `write --force` instead replaces the whole catalog and loses those IDs and metadata; review authored links before using it.
-3. After editing test declarations, run `npm run tests-catalog:refresh`, review new IDs and curated descriptions/kinds, and reconcile affected `verifiedBy` links deliberately. After SQLite DDL or migration changes, run `npm run data-model:probe`, `npm run data-model:refresh`, and `npm run data-model:check` to compare a fresh disposable schema database with the generated catalog and authored map; never use the ignored user database as the snapshot. For JS/TS test changes, run `npm run tests-catalog:check`; it checks static declarations (including named suites) and lexical IDs, not Gherkin Scenarios or assertion quality. For owners still using YAML Requirements, use the Requirement CLI check documented in `cli/README.md`; the todo app no longer has a `requirements:check` script. Other draft schemas are not all wired into CLI checks.
-4. For todo behavior changes, review the affected Features, Rules and Scenarios and run `npm run bdd`. Keep HTTP details in OpenAPI and physical storage details in DDL. YAML Requirement checks elsewhere do not validate these Gherkin files.
-5. Run `npm test` and `npm run build` for app/tooling changes; both include function, test and data-model checks, and `npm test` also runs the Cucumber BDD suite. Use focused tests or manual runtime checks when making behavior claims. Node.js 26+ is required for `node:sqlite`; use the app's npm lockfile and scripts. Report checks not run and why.
+## Core Invariants
 
-The example's `.data/todos.sqlite` is local, ignored state; do not print or commit its contents. Stop local processes you start when finished. Keep [`sourcespec-devlog.md`](sourcespec-devlog.md) as the author's informal notes rather than rewriting it into product documentation without a request.
+1. **Zero committed catalogs:** Generated graph data belongs exclusively in gitignored `.sourcespec/cache/graph.json`. Never reintroduce mandatory committed YAML function/test catalogs.
+2. **Official Gherkin parsing:** Parse `.feature` files and match step definitions via `@cucumber/gherkin` and `@cucumber/cucumber-expressions` rather than ad-hoc regex parsing.
+3. **Honest provenance and negative evidence:** Preserve explicit provenance tags (`[static]`, `[static-http]`, `[observed-runtime-http]`, `[gherkin-match]`) and never claim code is unused or untested merely because the graph has no mapped path.
+4. **Standalone CLI & opt-in skill:** `sourcespec init` initializes `.sourcespec/` and the cache only; `--skill` is opt-in and installs only `sourcespec/SKILL.md`. Keep `skills/sourcespec/SKILL.md` synchronized with the CLI's real commands and flags.
+5. **BDD-backed CLI changes:** Behavior changes to `list`, `inspect`, `impact`, `init`, or `update` should be reflected in `cli/features/*.feature` and verified with the full CLI suite.
+
+## Validation
+
+```bash
+pnpm --dir cli typecheck
+pnpm --dir cli test
+```

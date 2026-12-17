@@ -1,52 +1,94 @@
-# SourceSpec CLI
+# SourceSpec CLI (`@sourcespec/cli`)
 
-This CLI inventories TypeScript/JavaScript functions and tests, inventories SQLite physical structure from an explicitly supplied database, and validates authored Requirements and data-model maps against shared schemas installed in `~/.sourcespec/schema/`. Skills only tell an agent when to run it and which records and links to review.
+Deterministic Behavior ↔ Test ↔ Endpoint ↔ Function ↔ Table graph CLI for TypeScript and JavaScript repositories.
 
-From `spaces/sourcespec/`:
+## Usage
+
+From a checkout (after `pnpm --dir cli build`), run `node cli/dist/sourcespec.js ...`, or install locally and run `~/.sourcespec/bin/sourcespec ...`:
+
+```bash
+sourcespec list [behaviors|endpoints|functions|tables|tests] [--app <path>] [--scope <dir>] [--match <query>] [--all] [--json] [--no-cache]
+sourcespec inspect <target> [--app <path>] [--scope <dir>] [--json] [--no-cache]
+sourcespec impact <target> [--app <path>] [--scope <dir>] [--all] [--json] [--no-cache]
+sourcespec init [--app <path>] [--skill] [--skills-dir <dir>] [--force]
+sourcespec update [--app <path>] [--skills-dir <dir>] [--force]
+```
+
+### Commands
+
+- **`list [kind]`** — Lists discovered items across all five graph layers, or narrows to one kind (`behaviors`, `endpoints`, `functions`, `tables`, `tests`). Use `--match <query>` (`-m`) for case-insensitive substring filtering and `--all` to bypass compact truncation.
+- **`inspect <target>`** — Looks up a behavior (`Feature` / `Rule` / `Scenario`), HTTP endpoint (`METHOD /path`), function, table, or `Table.column`. Shows forward `Behavior → Code` paths or local structural neighbors with explicit provenance tags (`[static]`, `[static-http]`, `[observed-runtime-http]`, `[gherkin-match]`). Exits `1` when no target matches.
+- **`impact <target>`** — Reverse blast-radius query from a function, endpoint, table, or `Table.column` back to candidate user-facing `Rule:` / `Scenario:` entries to recheck. Summarizes high-fan-out hub endpoints by default; pass `--all` to expand hub-only rules inline. Exits `1` when no target matches.
+- **`init`** — Initializes `.sourcespec/README.md`, `.sourcespec/.gitignore` (ignoring `cache/`), and builds the initial graph cache at `.sourcespec/cache/graph.json`. Does **not** install agent skills unless `--skill` is passed (default target `.agents/skills/sourcespec/SKILL.md`, overridable via `--skills-dir <dir>`). Fails closed if a managed file was edited locally unless `--force` is passed.
+- **`update`** — Refreshes an already-installed `sourcespec` skill in `--skills-dir` (default `.agents/skills`) without modifying `.sourcespec/README.md` or unrelated skills. Fails closed on local edits unless `--force` is passed.
+
+### Common Flags
+
+| Flag | Applies to | Behavior |
+| --- | --- | --- |
+| `--app <path>` | All commands | Target repository directory (defaults to current working directory). |
+| `--scope <dir>` | `list`, `inspect`, `impact` | Restrict graph extraction to a subdirectory (e.g., `server`). |
+| `--match <query>`, `-m` | `list` | Case-insensitive substring filter across listed targets. |
+| `--all` | `list`, `impact` | Expand truncated list output or hub-only rules in `impact`. |
+| `--json` | `list`, `inspect`, `impact` | Emit structured JSON output to stdout (includes `cacheHit`). |
+| `--no-cache` | `list`, `inspect`, `impact` | Ignore and rebuild `.sourcespec/cache/graph.json`. |
+| `--skill` | `init` | Opt in to installing the thin `sourcespec` agent skill. |
+| `--skills-dir <dir>` | `init`, `update` | Override skill installation directory (default `.agents/skills`). |
+| `--force` | `init`, `update` | Overwrite locally modified SourceSpec-managed files. |
+
+## Cache & Runtime Bridge
+
+- **Graph cache:** Stored at `<app>/.sourcespec/cache/graph.json` and invalidated automatically when source files, `.feature` files, Prisma schemas, or `.sourcespec/cache/runtime-edges.json` change. Keep `.sourcespec/cache/` gitignored.
+- **Runtime HTTP edges (optional):** Browser BDD suites can write observed per-scenario HTTP requests to `<app>/.sourcespec/cache/runtime-edges.json`:
+
+```json
+{
+  "version": 1,
+  "generatedAt": "2026-12-16T00:00:00.000Z",
+  "scenarios": [
+    {
+      "feature": "features/example.feature",
+      "scenario": "Scenario title",
+      "requests": [
+        { "method": "GET", "path": "/api/items", "status": 200 }
+      ]
+    }
+  ]
+}
+```
+
+Merge updates by `feature` path on targeted runs so previously captured features remain available to `inspect` and `impact`.
+
+## Provenance & Negative-Evidence Honesty
+
+Graph output is an **investigation map**, not proof of test coverage or dead code:
+
+- Every edge carries its derivation source (`[static]`, `[static-http]`, `[observed-runtime-http]`, `[gherkin-match]`).
+- Seeing **"No mapped path"** or zero matching rules does **not** prove code is unused, untested, or safe to delete — dynamic dispatch, reflection, external callers, or unrun browser scenarios may exist outside the graph.
+
+## Local Installation
+
+Requires **Node.js 24+** and **pnpm**.
 
 ```bash
 pnpm --dir cli install --frozen-lockfile
-pnpm --dir cli test
 node cli/scripts/install-local.mjs
-node cli/dist/sourcespec.js init --app /absolute/path/to/app
-node cli/dist/sourcespec.js update --app /absolute/path/to/app
-node cli/dist/sourcespec.js sspc-functions probe --app /absolute/path/to/app
-node cli/dist/sourcespec.js sspc-functions write --app /absolute/path/to/app
-node cli/dist/sourcespec.js sspc-functions check --app /absolute/path/to/app
-node cli/dist/sourcespec.js sspc-functions locations --app /absolute/path/to/app
-node cli/dist/sourcespec.js sspc-tests write --app /absolute/path/to/app
-node cli/dist/sourcespec.js sspc-tests check --app /absolute/path/to/app
-node cli/dist/sourcespec.js sspc-data-models probe --app /absolute/path/to/app --sqlite /absolute/path/to/disposable-schema.sqlite
-node cli/dist/sourcespec.js sspc-data-models write --app /absolute/path/to/app --sqlite /absolute/path/to/disposable-schema.sqlite
-node cli/dist/sourcespec.js sspc-data-models check --app /absolute/path/to/app --sqlite /absolute/path/to/disposable-schema.sqlite
-node cli/dist/sourcespec.js sspc-requirements check --app /absolute/path/to/app
-# Deliberately discard an existing catalog and regenerate it from current source:
-node cli/dist/sourcespec.js sspc-functions write --app /absolute/path/to/app --force
-node cli/dist/sourcespec.js sspc-tests write --app /absolute/path/to/app --force
-node cli/dist/sourcespec.js sspc-data-models write --app /absolute/path/to/app --sqlite /absolute/path/to/disposable-schema.sqlite --force
 ```
 
-Install the CLI first (below). The installer puts the `data-model-catalog`, `data-models`, `functions`, `operations`, `requirements`, and `tests` schemas in `~/.sourcespec/schema/`. All CLI checks and writes read those shared schemas; none copy schemas into an app. If an installed schema differs from the checkout's template, installation stops before modifying the CLI. Review the difference before replacing the schema explicitly and reinstalling.
+`install-local.mjs` builds `@sourcespec/cli`, packs it into a temporary staging directory, and installs it under `~/.sourcespec/` with the executable linked at `~/.sourcespec/bin/sourcespec`. It refuses to overwrite unrecognized directories or executables and does not modify your shell config.
 
-`sspc-data-models` reads only SQLite schema metadata, never data rows, and never initializes an app or creates a database. Supply an existing, disposable schema-only SQLite file generated by the app's own initializer; the todo app's `npm run data-model:probe|refresh|check` scripts automate creation and cleanup. It writes `.sourcespec/catalogs/data-model-catalog.yaml` with tables, columns, constraints (including DDL), foreign keys, and indexes; `check` compares this inventory to the supplied database and validates any authored `.sourcespec/data-models/*.yaml` maps against the installed schema and physical references. Views, triggers, and virtual tables are not inventoried and cause a failure rather than being ignored. Normal writes refuse removed/renamed IDs, while `--force` discards them but still refuses broken authored maps. The catalog is derived navigation, not the authoritative DDL, semantic proof, or a migration-history check.
-
-For a monorepo with a shared manifest and TypeScript config, use `sspc-functions <action> --project /absolute/repo --scope server` (or `--scope @root` for direct root tooling). The CLI prefers the target project's TypeScript when it exposes the classic compiler API. If TypeScript is absent or does not expose that API (as with the native TypeScript 7 package), analysis uses the CLI's bundled compiler and warns when an incompatible project compiler is present. This does not change the project's compiler or guarantee identical type inference; review fallback results. Normal writes fail closed on stale/ambiguous identities. `write --force` intentionally ignores the existing catalog and atomically replaces it with a freshly generated one, losing all prior IDs and curated metadata (descriptions, overrides, test kinds). It still rejects ambiguities in the current source; it never rewrites authored links. Back up the old file and review the new catalog and links before using `--force`. Neither mode claims that tests pass. `sspc-requirements check` validates authored Requirement shape, IDs, and catalog links without parsing application code, so it is language-neutral. Run `sspc-tests check` separately for JavaScript/TypeScript declaration discovery. Neither command generates Requirements or mappings or establishes semantic coverage.
-
-To install or explicitly refresh the local executable, run `node cli/scripts/install-local.mjs` **after** installing CLI dependencies. It builds a package from this checkout and installs it only into `~/.sourcespec/`, refusing to modify an unfamiliar existing directory or executable. It does not change your shell configuration. Run `~/.sourcespec/bin/sourcespec` directly, or add `~/.sourcespec/bin` to `PATH`. The installed CLI reads shared schemas from `~/.sourcespec/schema/` and reads/writes catalogs only in the chosen app. The templates and skills bundled with the package are build artifacts from `../schema/` and `../skills/`, not a separate source of truth.
-
-To initialize a repository with SourceSpec skills and `.sourcespec/README.md` (never copying schemas into the app), run `~/.sourcespec/bin/sourcespec init` inside the repository root, or pass `--app <path>` and optionally `--skills-dir <dir>` (default `.agents/skills`). Re-running `init` is idempotent and fails closed if any managed file was modified locally unless `--force` is supplied. To refresh SourceSpec skills later after reinstalling the CLI, run `~/.sourcespec/bin/sourcespec update` (accepts `--app <path>` and `--skills-dir <dir>`); it updates bundled `sspc-*` skills and prunes removed files inside them while preserving `.sourcespec/README.md` and any non-SourceSpec skills.
-
-The CLI owns its current-state behavior separately from the Todo example. [Catalog refresh](features/catalog-refresh.feature) is specified in executable Gherkin: `pnpm test` runs Cucumber against the built CLI and disposable apps, catalogs and schema home. To run just those scenarios, run `pnpm build` then `pnpm bdd` from `cli/`. The Gherkin scenarios are not JS/TS test-catalog declarations.
-
-Other CLI behaviors remain in `.sourcespec/requirements/` with linked tests. `.sourcespec/catalogs/` holds the CLI's function and test inventories. These records cover the `cli/` package only, not the whole SourceSpec repository. After building and making the installed schemas available, run these checks from the repository root:
+## Development & Verification
 
 ```bash
-app="$(pwd)/cli"
-node cli/dist/sourcespec.js sspc-functions check --app "$app"
-node cli/dist/sourcespec.js sspc-tests check --app "$app"
-node cli/dist/sourcespec.js sspc-requirements check --app "$app"
+cd cli
+pnpm typecheck   # TypeScript type-checking (tsc --noEmit)
+pnpm build       # Compile TypeScript + bundle skill/schema assets
+pnpm test        # Build + unit graph tests + Cucumber BDD suite
+pnpm bdd         # Run only the Cucumber BDD scenarios (after pnpm build)
 ```
 
-`sspc-functions locations` checks the existing function catalog, then emits a read-only JSON index to stdout (`version: 1`, `functions`). Each record contains its catalog `id`, an app- or scope-relative `file`, and a `start`, exclusive `end`, and exact `entries` positions. Positions use one-based lines and UTF-16 columns. A declaration may expose more than one entry anchor (for example, the `export` and `function` starts). Stale catalogs produce no index. The command does not change the schema, catalog, or ID rules. Ranges describe source definitions, not execution; consumers must establish their own observed links. Catalog links are navigation pointers, not coverage or test results.
+Executable CLI behaviors live in `cli/features/`:
 
-The example todo app invokes the checkout's built CLI. Install it into `~/.sourcespec/` before running its checks (the checkout CLI also reads the installed schemas). CLI tests use disposable homes; they do not depend on or modify the user's installation.
+- [graph-list-and-inspect.feature](features/graph-list-and-inspect.feature)
+- [graph-impact.feature](features/graph-impact.feature)
+- [init-and-update.feature](features/init-and-update.feature)
